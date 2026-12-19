@@ -94,7 +94,7 @@
             letter-spacing: 0.02em;
         }
 
-        /* Sculpted OLED morphing gradient shader (grain locked in screen space, masked to lit areas) */
+        /* Sculpted OLED morphing gradient shader (monochrome grain locked in screen space) */
         #ambient-glow {
             background-color: #000000;
             overflow: hidden;
@@ -353,7 +353,7 @@
                         </div>
                     </div>
 
-                    <!-- Inline Type 2 Lyrics (fixed height inside main so clock/player never shift) -->
+                    <!-- Inline Type 2 Lyrics -->
                     <div id="type2-lyrics-container" class="hidden w-full max-w-sm h-9 flex flex-col items-center text-center justify-center overflow-hidden lyrics-mask">
                         <p id="t2-current" class="text-[11px] font-extrabold text-white smooth-lyric-slide truncate w-full px-2 leading-tight"></p>
                         <p id="t2-next" class="text-[10px] font-medium text-zinc-400/70 truncate w-full px-2 mt-0.5 leading-tight"></p>
@@ -440,7 +440,6 @@
                 </button>
             </div>
 
-            <!-- Menu Tabs -->
             <div class="flex gap-1.5 border-b border-zinc-800/80 pb-3 text-[11px] font-bold overflow-x-auto custom-scroll">
                 <button id="tab-album" class="px-3 py-1.5 rounded-full bg-white text-black transition flex-shrink-0">Album</button>
                 <button id="tab-recent" class="px-3 py-1.5 rounded-full bg-zinc-900 text-zinc-400 hover:text-white transition flex-shrink-0">Recent</button>
@@ -448,7 +447,6 @@
                 <button id="tab-saved" class="px-3 py-1.5 rounded-full bg-zinc-900 text-zinc-400 hover:text-white transition flex-shrink-0">Liked Songs</button>
             </div>
 
-            <!-- Content List Container -->
             <div id="drawer-track-list" class="flex flex-col gap-1 overflow-y-auto custom-scroll pr-1 max-h-[50vh]">
                 <p class="text-xs text-zinc-500 text-center py-6">Loading tracks...</p>
             </div>
@@ -542,7 +540,6 @@
             smoothProgress: 0,
             lastFetchTime: 0,
             isScrubbing: false,
-            scrubHoldTimer: null,
             pollInterval: null,
             hideToolbarTimeout: null,
             hideDotsTimeout: null,
@@ -591,10 +588,6 @@
         const clockMinutes = document.getElementById('clock-minutes');
         const clockAmpm = document.getElementById('clock-ampm');
         const clockDate = document.getElementById('clock-date');
-        const p1Hours = document.getElementById('p1-hours');
-        const p1Minutes = document.getElementById('p1-minutes');
-        const p1Ampm = document.getElementById('p1-ampm');
-        const p1Date = document.getElementById('p1-date');
         const burninWrapper = document.getElementById('burnin-wrapper');
 
         const connectSpotifyBtn = document.getElementById('connect-spotify-btn');
@@ -657,9 +650,16 @@
             return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
         }
 
-        // Smooth morphing OLED gradient shader (no sharp seams, screen-locked grain only on lit areas)
-        const gl = gradientCanvas.getContext('webgl', { alpha: false, antialias: false });
+        // Unregister stale service workers on mobile so old shader bundles don't stick
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(regs => {
+                regs.forEach(reg => reg.unregister());
+            }).catch(() => {});
+        }
+
+        const gl = gradientCanvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false });
         let glUniforms = null;
+        let glReady = false;
 
         function initMorphingShader() {
             if (!gl) return;
@@ -674,70 +674,65 @@
                 uniform vec3 u_col_a;
                 uniform vec3 u_col_b;
 
+                // Wrapped hash prevents float-precision banding & seams on mobile GPUs
                 float hash21(vec2 p) {
-                    p = fract(p * vec2(234.34, 435.345));
-                    p += dot(p, p + 34.23);
-                    return fract(p.x * p.y);
+                    p = mod(p, 512.0);
+                    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+                    p3 += dot(p3, p3.yzx + 33.33);
+                    return fract((p3.x + p3.y) * p3.z);
                 }
 
-                // Quintic C2-smooth value noise (zero creases or polygon edges)
                 float snoise(vec2 p) {
                     vec2 i = floor(p);
                     vec2 f = fract(p);
                     vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-                    float a = hash21(i);
-                    float b = hash21(i + vec2(1.0, 0.0));
-                    float c = hash21(i + vec2(0.0, 1.0));
-                    float d = hash21(i + vec2(1.0, 1.0));
-                    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+                    return mix(
+                        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+                        u.y
+                    );
                 }
 
-                // Soft multi-octave organic field that grows, shrinks, and forms new shapes
+                // Very slow, smooth organic morphing (no fast swimming or sharp creases)
                 float morphField(vec2 p, float t) {
-                    vec2 q = vec2(
-                        snoise(p * 0.85 + vec2(t * 0.14, -t * 0.11)),
-                        snoise(p * 0.85 + vec2(-t * 0.10, t * 0.13) + 4.7)
+                    vec2 warp = vec2(
+                        snoise(p * 0.65 + vec2(t * 0.04, -t * 0.03)),
+                        snoise(p * 0.65 + vec2(-t * 0.03, t * 0.04) + 7.1)
                     );
-                    vec2 r = vec2(
-                        snoise(p * 1.35 + 1.8 * q + vec2(t * 0.09, t * 0.07)),
-                        snoise(p * 1.35 + 1.8 * q + vec2(-t * 0.08, -t * 0.10) + 9.2)
-                    );
-                    float n = snoise(p * 1.15 + 1.45 * r - vec2(t * 0.06, -t * 0.05));
-                    float breathe = 0.5 + 0.5 * sin(t * 0.42 + snoise(p * 0.55 + t * 0.05) * 4.5);
-                    return n * 0.78 + breathe * 0.34;
+                    float n1 = snoise(p * 0.85 + 0.85 * warp + vec2(t * 0.02, -t * 0.02));
+                    float n2 = snoise(p * 0.45 - 0.55 * warp + 13.4);
+                    return mix(n1, n2, 0.55);
                 }
 
                 void main() {
                     vec2 uv = gl_FragCoord.xy / max(u_res, vec2(1.0));
                     float aspect = u_res.x / max(u_res.y, 1.0);
-                    vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.1;
+                    vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 1.65;
 
-                    // Slow, gradual breathing (~45s cycle)
-                    float t = u_time * 0.13;
+                    float t = u_time * 0.05;
+                    float f = morphField(p, t);
 
-                    float f1 = morphField(p, t);
-                    float f2 = morphField(p * 0.72 + vec2(3.1, -2.4), -t * 0.75 + 2.3);
-                    float combined = mix(f1, f2, 0.45);
+                    // Soft organic envelope with dynamic breathing lobes around the screen
+                    float breathe = 0.5 + 0.5 * sin(t * 0.65);
+                    float cloud = smoothstep(0.26, 0.98, f + 0.14 * sin(t * 0.5 + uv.x * 2.4));
 
-                    // Wide, soft falloff so most of the screen stays pure OLED black
-                    float shape = smoothstep(0.56, 0.96, combined);
+                    vec2 lobePosA = vec2(0.76 + 0.10 * sin(t * 0.45), 0.48 + 0.10 * cos(t * 0.38));
+                    vec2 lobePosB = vec2(0.24 + 0.09 * cos(t * 0.35), 0.72 + 0.09 * sin(t * 0.42));
+                    float rA = 0.52 + 0.12 * breathe;
+                    float rB = 0.44 + 0.10 * (1.0 - breathe);
 
-                    // Soft dynamic edge/center breathing so shapes emerge and recede around the screen
-                    vec2 centerShift = vec2(sin(t * 0.55) * 0.16, cos(t * 0.48) * 0.14);
-                    float dist = length((uv - 0.5 - centerShift) * vec2(aspect, 1.0));
-                    float radialBreathe = 1.0 - smoothstep(0.18, 1.15 + 0.16 * sin(t * 0.7), dist);
-                    float edgeGuard = smoothstep(0.0, 0.14, uv.x) * smoothstep(1.0, 0.86, uv.x)
-                                    * smoothstep(0.0, 0.14, uv.y) * smoothstep(1.0, 0.86, uv.y);
+                    float lobeA = 1.0 - smoothstep(0.05, rA, length((uv - lobePosA) * vec2(aspect, 1.0)));
+                    float lobeB = 1.0 - smoothstep(0.06, rB, length((uv - lobePosB) * vec2(aspect, 1.0))) * 0.6;
+                    float mask = clamp(cloud * (0.30 + 0.90 * max(lobeA, lobeB)), 0.0, 1.0);
 
-                    float lit = shape * mix(0.52, 1.0, radialBreathe) * mix(0.75, 1.0, edgeGuard);
+                    vec3 colorField = mix(u_col_a, u_col_b, smoothstep(0.25, 0.85, f));
+                    vec3 col = colorField * mask * 0.92;
 
-                    vec3 colorMix = mix(u_col_a, u_col_b, smoothstep(0.35, 0.85, f2));
-                    vec3 col = colorMix * lit * 0.95;
-
-                    // Static screen-locked fine grain (zero movement/glitch), strictly masked to lit areas
-                    float g = (hash21(gl_FragCoord.xy) - 0.5) * 2.0;
-                    float litMask = smoothstep(0.05, 0.55, lit);
-                    col += colorMix * g * 0.14 * litMask;
+                    // Strictly monochrome, screen-locked grain (zero movement, zero tint)
+                    vec2 grainGrid = mod(floor(gl_FragCoord.xy), 512.0);
+                    float monoGrain = (hash21(grainGrid) - 0.5) * 0.16;
+                    float grainGate = smoothstep(0.08, 0.62, mask);
+                    col += vec3(monoGrain) * grainGate;
 
                     gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
                 }
@@ -747,17 +742,28 @@
                 const s = gl.createShader(type);
                 gl.shaderSource(s, src);
                 gl.compileShader(s);
+                if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+                    gl.deleteShader(s);
+                    return null;
+                }
                 return s;
             };
+
+            const vs = compile(gl.VERTEX_SHADER, vsSource);
+            const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+            if (!vs || !fs) return;
+
             const prog = gl.createProgram();
-            gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
-            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+            gl.attachShader(prog, vs);
+            gl.attachShader(prog, fs);
             gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+
             gl.useProgram(prog);
 
             const buf = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
             const loc = gl.getAttribLocation(prog, 'a_pos');
             gl.enableVertexAttribArray(loc);
             gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
@@ -768,19 +774,40 @@
                 colA: gl.getUniformLocation(prog, 'u_col_a'),
                 colB: gl.getUniformLocation(prog, 'u_col_b')
             };
+            glReady = true;
         }
         initMorphingShader();
 
         function resizeGradientCanvas() {
-            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr * 0.5));
-            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr * 0.5));
-            if (gl) gl.viewport(0, 0, gradientCanvas.width, gradientCanvas.height);
+            const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900;
+            const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5);
+            const scale = isMobile ? 0.75 : 0.65;
+            const w = Math.max(1, Math.round(window.innerWidth * dpr * scale));
+            const h = Math.max(1, Math.round(window.innerHeight * dpr * scale));
+            if (gradientCanvas.width !== w || gradientCanvas.height !== h) {
+                gradientCanvas.width = w;
+                gradientCanvas.height = h;
+            }
+            if (gl) gl.viewport(0, 0, w, h);
         }
         resizeGradientCanvas();
         window.addEventListener('resize', resizeGradientCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeGradientCanvas, 150));
+
+        gradientCanvas.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            glReady = false;
+        }, false);
+        gradientCanvas.addEventListener('webglcontextrestored', () => {
+            initMorphingShader();
+            resizeGradientCanvas();
+        }, false);
 
         function applyCloudColors() {
+            if (!glReady) {
+                gradientCanvas.style.opacity = '0';
+                return;
+            }
             if (state.page === 0 && state.page1BgMode === 'black') {
                 gradientCanvas.style.opacity = '0';
                 return;
@@ -794,7 +821,8 @@
 
         const shaderStart = performance.now();
         function renderMorphFrame(nowMs) {
-            if (gl && glUniforms) {
+            if (gl && glReady && glUniforms) {
+                gl.viewport(0, 0, gradientCanvas.width, gradientCanvas.height);
                 const colA = state.page === 0
                     ? hexToRgbNorm(state.page1Color)
                     : [state.albumPalette[0][0] / 255, state.albumPalette[0][1] / 255, state.albumPalette[0][2] / 255];
@@ -850,7 +878,6 @@
             applyCloudColors();
         }
 
-        // Swipe up / down to switch pages
         let touchStartY = 0;
         let touchStartX = 0;
         let touchHandled = false;
@@ -958,6 +985,7 @@
             document.documentElement.style.backgroundColor = '#000000';
             document.body.style.backgroundColor = '#000000';
             requestWakeLock();
+            resizeGradientCanvas();
             setPage(state.page);
         });
         document.addEventListener('visibilitychange', async () => {
@@ -965,6 +993,7 @@
                 document.documentElement.style.backgroundColor = '#000000';
                 document.body.style.backgroundColor = '#000000';
                 await requestWakeLock();
+                resizeGradientCanvas();
                 setPage(state.page);
                 initBattery();
             }
