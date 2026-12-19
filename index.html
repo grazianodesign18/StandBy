@@ -106,7 +106,7 @@
             height: 100%;
             opacity: 0;
             transition: opacity 1s ease;
-            filter: contrast(1.22) brightness(0.95);
+            filter: contrast(1.28) brightness(0.98);
             will-change: opacity;
         }
         .mesh-grain {
@@ -114,10 +114,10 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            opacity: 0.22;
+            opacity: 0.26;
             mix-blend-mode: soft-light;
             pointer-events: none;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.35' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.45' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         /* Pages container */
@@ -497,8 +497,8 @@
                     <span class="text-zinc-300">Page 1 Background</span>
                     <div class="flex items-center gap-1.5">
                         <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
-                            <button id="p1-bg-black" class="px-2 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold">Black</button>
-                            <button id="p1-bg-color" class="px-2 py-0.5 rounded-md text-zinc-400 font-extrabold">Color</button>
+                            <button id="p1-bg-black" class="px-2 py-0.5 rounded-md text-zinc-400 font-extrabold">Black</button>
+                            <button id="p1-bg-color" class="px-2 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold">Color</button>
                         </div>
                         <input id="p1-color-picker" type="color" class="w-7 h-7 rounded-md bg-transparent border border-zinc-700 cursor-pointer" value="#1d4ed8">
                     </div>
@@ -531,7 +531,7 @@
     <!-- MAIN APP SCRIPT -->
     <script>
         const state = {
-            page: 1,
+            page: 0,
             is12h: true,
             tempUnit: localStorage.getItem('standby_temp_unit') || 'C',
             tempC: 1,
@@ -540,7 +540,7 @@
             batteryLabel: '--%',
             burnIn: true,
             glowEnabled: localStorage.getItem('standby_glow_enabled') !== 'false',
-            page1BgMode: localStorage.getItem('standby_p1_bg_mode') || 'black',
+            page1BgMode: localStorage.getItem('standby_p1_bg_mode') || 'color',
             page1Color: localStorage.getItem('standby_p1_color') || '#1d4ed8',
             lyricsType: localStorage.getItem('standby_lyrics_type') || '2',
             lyricsActive: false,
@@ -671,8 +671,8 @@
         }
 
         function resizeGradientCanvas() {
-            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * 0.24));
-            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * 0.24));
+            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * 0.25));
+            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * 0.25));
         }
         resizeGradientCanvas();
         window.addEventListener('resize', resizeGradientCanvas);
@@ -702,14 +702,14 @@
             grainImg.data[i] = v;
             grainImg.data[i + 1] = v;
             grainImg.data[i + 2] = v;
-            grainImg.data[i + 3] = 36;
+            grainImg.data[i + 3] = 54;
         }
         grainCtx.putImageData(grainImg, 0, 0);
 
-        // Sculpted OLED ribbon mesh (large pure-black voids + sweeping color bands)
+        // Sculpted OLED ribbon mesh (large pure-black voids + sweeping cobalt/royal blue bands)
         let ribbonPhase = 0;
         function renderSculptedRibbonGradient() {
-            ribbonPhase += 0.017;
+            ribbonPhase += 0.018;
             const w = gradientCanvas.width;
             const h = gradientCanvas.height;
             const minDim = Math.min(w, h);
@@ -719,7 +719,7 @@
             gCtx.fillRect(0, 0, w, h);
 
             const pal = state.page === 0
-                ? [hexToRgb(state.page1Color), [64, 156, 255], [10, 32, 96]]
+                ? [[22, 108, 255], [76, 168, 255], [8, 30, 96]]
                 : state.albumPalette;
 
             const [baseC, hiC, deepC] = pal;
@@ -728,41 +728,41 @@
                 {
                     x: (0.18 + Math.sin(ribbonPhase * 0.65) * 0.14) * w,
                     y: (0.14 + Math.cos(ribbonPhase * 0.85) * 0.16) * h,
-                    r: minDim * 0.66,
+                    r: minDim * 0.68,
                     c: hiC,
-                    a: 0.72
+                    a: 0.82
                 },
                 {
-                    x: (0.48 + Math.cos(ribbonPhase * 0.55) * 0.18) * w,
-                    y: (0.06 + Math.sin(ribbonPhase * 0.95) * 0.12) * h,
-                    r: minDim * 0.58,
+                    x: (0.50 + Math.cos(ribbonPhase * 0.55) * 0.18) * w,
+                    y: (0.05 + Math.sin(ribbonPhase * 0.95) * 0.12) * h,
+                    r: minDim * 0.60,
                     c: baseC,
-                    a: 0.68
+                    a: 0.78
                 },
                 {
-                    x: (0.93 + Math.sin(ribbonPhase * 0.72) * 0.1) * w,
-                    y: (0.86 + Math.cos(ribbonPhase * 0.6) * 0.14) * h,
-                    r: minDim * 0.62,
+                    x: (0.94 + Math.sin(ribbonPhase * 0.72) * 0.10) * w,
+                    y: (0.86 + Math.cos(ribbonPhase * 0.60) * 0.14) * h,
+                    r: minDim * 0.64,
                     c: hiC,
-                    a: 0.66
+                    a: 0.76
                 },
                 {
-                    x: (0.76 + Math.cos(ribbonPhase * 0.8) * 0.12) * w,
-                    y: (0.15 + Math.sin(ribbonPhase * 0.5) * 0.12) * h,
-                    r: minDim * 0.48,
+                    x: (0.78 + Math.cos(ribbonPhase * 0.80) * 0.12) * w,
+                    y: (0.14 + Math.sin(ribbonPhase * 0.50) * 0.12) * h,
+                    r: minDim * 0.50,
                     c: deepC,
-                    a: 0.55
+                    a: 0.62
                 }
             ];
 
             gCtx.globalCompositeOperation = 'screen';
             for (const b of bands) {
                 const grad = gCtx.createRadialGradient(b.x, b.y, b.r * 0.05, b.x, b.y, b.r);
-                const r = Math.min(255, Math.round(b.c[0] * 0.85 + 22));
-                const g = Math.min(255, Math.round(b.c[1] * 0.85 + 24));
-                const bl = Math.min(255, Math.round(b.c[2] * 0.95 + 32));
+                const r = Math.min(255, Math.round(b.c[0] * 0.88 + 18));
+                const g = Math.min(255, Math.round(b.c[1] * 0.88 + 24));
+                const bl = Math.min(255, Math.round(b.c[2] * 0.98 + 38));
                 grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, ${b.a})`);
-                grad.addColorStop(0.45, `rgba(${b.c[0]}, ${b.c[1]}, ${b.c[2]}, ${b.a * 0.36})`);
+                grad.addColorStop(0.45, `rgba(${b.c[0]}, ${b.c[1]}, ${b.c[2]}, ${b.a * 0.38})`);
                 grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
                 gCtx.fillStyle = grad;
                 gCtx.beginPath();
@@ -770,26 +770,26 @@
                 gCtx.fill();
             }
 
-            // Carve sweeping OLED-black negative space so half the screen stays true black
+            // Carve sweeping OLED-black negative space so large areas stay true black
             gCtx.globalCompositeOperation = 'destination-out';
             const voids = [
                 {
                     x: (0.64 + Math.sin(ribbonPhase * 0.62) * 0.14) * w,
                     y: (0.58 + Math.cos(ribbonPhase * 0.78) * 0.16) * h,
-                    r: minDim * 0.62,
-                    a: 0.98
+                    r: minDim * 0.64,
+                    a: 0.99
                 },
                 {
                     x: (0.14 + Math.cos(ribbonPhase * 0.48) * 0.12) * w,
-                    y: (0.92 + Math.sin(ribbonPhase * 0.7) * 0.12) * h,
-                    r: minDim * 0.56,
-                    a: 0.95
+                    y: (0.92 + Math.sin(ribbonPhase * 0.70) * 0.12) * h,
+                    r: minDim * 0.58,
+                    a: 0.96
                 }
             ];
             for (const v of voids) {
                 const vGrad = gCtx.createRadialGradient(v.x, v.y, v.r * 0.12, v.x, v.y, v.r);
                 vGrad.addColorStop(0, `rgba(0, 0, 0, ${v.a})`);
-                vGrad.addColorStop(0.62, `rgba(0, 0, 0, ${v.a * 0.68})`);
+                vGrad.addColorStop(0.62, `rgba(0, 0, 0, ${v.a * 0.70})`);
                 vGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
                 gCtx.fillStyle = vGrad;
                 gCtx.beginPath();
@@ -797,12 +797,12 @@
                 gCtx.fill();
             }
 
-            // Subtle drifting grain inside the lit ribbon areas
+            // Drifting grain inside the lit ribbon areas
             gCtx.globalCompositeOperation = 'source-atop';
             const pat = gCtx.createPattern(grainTile, 'repeat');
             if (pat) {
                 gCtx.save();
-                gCtx.translate(Math.sin(ribbonPhase * 1.4) * 18, Math.cos(ribbonPhase * 1.1) * 18);
+                gCtx.translate(Math.sin(ribbonPhase * 1.4) * 20, Math.cos(ribbonPhase * 1.1) * 20);
                 gCtx.fillStyle = pat;
                 gCtx.fillRect(-24, -24, w + 48, h + 48);
                 gCtx.restore();
@@ -1715,7 +1715,7 @@
         unitC.addEventListener('click', () => { state.tempUnit = 'C'; localStorage.setItem('standby_temp_unit', 'C'); applyTempUnitUI(); });
         unitF.addEventListener('click', () => { state.tempUnit = 'F'; localStorage.setItem('standby_temp_unit', 'F'); applyTempUnitUI(); });
 
-        setPage(1);
+        setPage(0);
         handleSpotifyCallback();
         initSpotifyPlayer();
         applyCloudColors();
