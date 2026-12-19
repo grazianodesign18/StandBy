@@ -674,7 +674,6 @@
                 uniform vec3 u_col_a;
                 uniform vec3 u_col_b;
 
-                // Wrapped hash prevents float-precision banding & seams on mobile GPUs
                 float hash21(vec2 p) {
                     p = mod(p, 512.0);
                     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -693,46 +692,49 @@
                     );
                 }
 
-                // Very slow, smooth organic morphing (no fast swimming or sharp creases)
                 float morphField(vec2 p, float t) {
                     vec2 warp = vec2(
-                        snoise(p * 0.65 + vec2(t * 0.04, -t * 0.03)),
-                        snoise(p * 0.65 + vec2(-t * 0.03, t * 0.04) + 7.1)
+                        snoise(p * 0.72 + vec2(t * 0.24, -t * 0.19)),
+                        snoise(p * 0.72 + vec2(-t * 0.18, t * 0.22) + 7.1)
                     );
-                    float n1 = snoise(p * 0.85 + 0.85 * warp + vec2(t * 0.02, -t * 0.02));
-                    float n2 = snoise(p * 0.45 - 0.55 * warp + 13.4);
-                    return mix(n1, n2, 0.55);
+                    float n1 = snoise(p * 0.90 + 1.05 * warp + vec2(t * 0.16, -t * 0.13));
+                    float n2 = snoise(p * 0.50 - 0.75 * warp + vec2(-t * 0.11, t * 0.15) + 13.4);
+                    return mix(n1, n2, 0.52);
                 }
 
                 void main() {
                     vec2 uv = gl_FragCoord.xy / max(u_res, vec2(1.0));
                     float aspect = u_res.x / max(u_res.y, 1.0);
-                    vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 1.65;
+                    vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 1.7;
 
-                    float t = u_time * 0.05;
+                    // Noticeable, fluid morphing speed (~18s cycle)
+                    float t = u_time * 0.35;
                     float f = morphField(p, t);
 
-                    // Soft organic envelope with dynamic breathing lobes around the screen
-                    float breathe = 0.5 + 0.5 * sin(t * 0.65);
-                    float cloud = smoothstep(0.26, 0.98, f + 0.14 * sin(t * 0.5 + uv.x * 2.4));
+                    // Three independent lobes that grow, shrink, drift, and fade into pure black
+                    vec2 pA = vec2(0.5 + 0.38 * sin(t * 0.55), 0.5 + 0.32 * cos(t * 0.43));
+                    vec2 pB = vec2(0.5 + 0.40 * cos(t * 0.41 + 1.7), 0.5 + 0.30 * sin(t * 0.52 + 0.9));
+                    vec2 pC = vec2(0.5 + 0.34 * sin(t * 0.33 + 3.4), 0.5 + 0.34 * cos(t * 0.47 + 2.1));
 
-                    vec2 lobePosA = vec2(0.76 + 0.10 * sin(t * 0.45), 0.48 + 0.10 * cos(t * 0.38));
-                    vec2 lobePosB = vec2(0.24 + 0.09 * cos(t * 0.35), 0.72 + 0.09 * sin(t * 0.42));
-                    float rA = 0.52 + 0.12 * breathe;
-                    float rB = 0.44 + 0.10 * (1.0 - breathe);
+                    float rA = 0.28 + 0.26 * (0.5 + 0.5 * sin(t * 0.62));
+                    float rB = 0.26 + 0.26 * (0.5 + 0.5 * sin(t * 0.51 + 2.1));
+                    float rC = 0.24 + 0.24 * (0.5 + 0.5 * sin(t * 0.44 + 4.2));
 
-                    float lobeA = 1.0 - smoothstep(0.05, rA, length((uv - lobePosA) * vec2(aspect, 1.0)));
-                    float lobeB = 1.0 - smoothstep(0.06, rB, length((uv - lobePosB) * vec2(aspect, 1.0))) * 0.6;
-                    float mask = clamp(cloud * (0.30 + 0.90 * max(lobeA, lobeB)), 0.0, 1.0);
+                    float lobeA = (1.0 - smoothstep(0.02, rA, length((uv - pA) * vec2(aspect, 1.0)))) * (0.5 + 0.5 * sin(t * 0.37));
+                    float lobeB = (1.0 - smoothstep(0.02, rB, length((uv - pB) * vec2(aspect, 1.0)))) * (0.5 + 0.5 * cos(t * 0.29 + 1.0));
+                    float lobeC = (1.0 - smoothstep(0.02, rC, length((uv - pC) * vec2(aspect, 1.0)))) * (0.5 + 0.5 * sin(t * 0.31 + 2.6));
+
+                    float envelope = clamp(max(max(lobeA, lobeB), lobeC), 0.0, 1.0);
+                    float cloud = smoothstep(0.24, 0.94, f);
+                    float mask = clamp(cloud * (0.25 + 1.15 * envelope), 0.0, 1.0);
 
                     vec3 colorField = mix(u_col_a, u_col_b, smoothstep(0.25, 0.85, f));
                     vec3 col = colorField * mask * 0.92;
 
-                    // Strictly monochrome, screen-locked grain (zero movement, zero tint)
+                    // Ultra-fine, subtle monochrome grain locked to physical screen pixels
                     vec2 grainGrid = mod(floor(gl_FragCoord.xy), 512.0);
-                    float monoGrain = (hash21(grainGrid) - 0.5) * 0.16;
-                    float grainGate = smoothstep(0.08, 0.62, mask);
-                    col += vec3(monoGrain) * grainGate;
+                    float monoGrain = (hash21(grainGrid) - 0.5) * 0.045;
+                    col += vec3(monoGrain) * smoothstep(0.06, 0.55, mask);
 
                     gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
                 }
@@ -779,11 +781,10 @@
         initMorphingShader();
 
         function resizeGradientCanvas() {
-            const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 900;
-            const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 1.5);
-            const scale = isMobile ? 0.75 : 0.65;
-            const w = Math.max(1, Math.round(window.innerWidth * dpr * scale));
-            const h = Math.max(1, Math.round(window.innerHeight * dpr * scale));
+            // Full native pixel density so grain stays razor-fine instead of stretched
+            const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+            const w = Math.max(1, Math.round(window.innerWidth * dpr));
+            const h = Math.max(1, Math.round(window.innerHeight * dpr));
             if (gradientCanvas.width !== w || gradientCanvas.height !== h) {
                 gradientCanvas.width = w;
                 gradientCanvas.height = h;
