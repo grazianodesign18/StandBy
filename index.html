@@ -85,9 +85,9 @@
             color: #ffffff;
             font-family: 'Plus Jakarta Sans', sans-serif;
             overflow: hidden;
-            touch-action: manipulation;
+            touch-action: none;
             width: 100vw;
-            height: 100vh;
+            height: 100dvh;
             margin: 0;
             padding: 0;
         }
@@ -97,25 +97,104 @@
             font-variant-numeric: tabular-nums;
             letter-spacing: 0.02em;
         }
-        input[type=range] {
-            -webkit-appearance: none;
-            background: transparent;
+
+        /* Breathing cloud gradient background */
+        .cloud-layer {
+            position: absolute;
+            border-radius: 9999px;
+            filter: blur(85px);
+            opacity: 0;
+            will-change: transform, opacity, background-color;
+            transition: background-color 1.2s ease, opacity 0.8s ease;
         }
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 12px;
-            width: 12px;
-            border-radius: 50%;
-            background: #ffffff;
-            cursor: pointer;
-            margin-top: -4.5px;
+        .cloud-1 {
+            width: 72vw; height: 72vh;
+            top: -18%; left: -12%;
+            animation: cloudBreath1 13s ease-in-out infinite;
         }
-        input[type=range]::-webkit-slider-runnable-track {
+        .cloud-2 {
+            width: 68vw; height: 64vh;
+            bottom: -22%; right: -14%;
+            animation: cloudBreath2 16s ease-in-out infinite;
+        }
+        .cloud-3 {
+            width: 56vw; height: 56vh;
+            top: 22%; left: 26%;
+            animation: cloudBreath3 19s ease-in-out infinite;
+        }
+        @keyframes cloudBreath1 {
+            0%, 100% { transform: translate(0, 0) scale(0.95); }
+            50% { transform: translate(8vw, 6vh) scale(1.16); }
+        }
+        @keyframes cloudBreath2 {
+            0%, 100% { transform: translate(0, 0) scale(1.08); }
+            50% { transform: translate(-9vw, -7vh) scale(0.92); }
+        }
+        @keyframes cloudBreath3 {
+            0%, 100% { transform: translate(0, 0) scale(0.9); }
+            50% { transform: translate(5vw, -8vh) scale(1.18); }
+        }
+
+        /* Pages track */
+        #pages-track {
+            width: 100vw;
+            height: 100dvh;
+            transform: translate3d(0, 0, 0);
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        .standby-page {
+            width: 100vw;
+            height: 100dvh;
+            padding-left: max(1.25rem, env(safe-area-inset-left));
+            padding-right: max(1.25rem, env(safe-area-inset-right));
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* Growing white pill audio bar */
+        .pill-track {
+            position: relative;
             width: 100%;
-            height: 3px;
-            background: rgba(255, 255, 255, 0.2);
-            border-radius: 2px;
+            height: 6px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            cursor: pointer;
+            touch-action: none;
+            transition: height 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
+        .pill-track.scrubbing, .pill-track:hover {
+            height: 10px;
+        }
+        .pill-fill {
+            position: relative;
+            height: 100%;
+            width: 0%;
+            border-radius: 9999px;
+            background: #ffffff;
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.35);
+            will-change: width;
+        }
+        .pill-thumb {
+            position: absolute;
+            right: -6px;
+            top: 50%;
+            width: 12px;
+            height: 12px;
+            border-radius: 9999px;
+            background: #ffffff;
+            transform: translateY(-50%) scale(0);
+            opacity: 0;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+        }
+        .pill-track.edge-ready .pill-thumb,
+        .pill-track.scrubbing .pill-thumb {
+            transform: translateY(-50%) scale(1.25);
+            opacity: 1;
+        }
+
         #burnin-wrapper {
             transition: transform 1.5s ease-in-out;
         }
@@ -123,20 +202,33 @@
             width: 0px;
             background: transparent;
         }
-        
+        .lyrics-mask {
+            mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 85%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 85%, transparent 100%);
+        }
         @keyframes smoothSlideUp {
-            0% { transform: translateY(18px); opacity: 0; }
+            0% { transform: translateY(14px); opacity: 0; }
             100% { transform: translateY(0); opacity: 1; }
         }
         .smooth-lyric-slide {
-            animation: smoothSlideUp 0.6s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+            animation: smoothSlideUp 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
         }
     </style>
 </head>
-<body class="w-screen h-screen bg-amoled flex items-center justify-center select-none relative overflow-hidden">
+<body class="w-screen bg-amoled text-white select-none relative overflow-hidden">
 
-    <!-- EDGE-TO-EDGE OVAL GRADIENT BACKGROUND -->
-    <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none transition-all duration-1000 ease-out z-0 opacity-70"></div>
+    <!-- BREATHING CLOUD GRADIENT BACKGROUND -->
+    <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
+        <div id="cloud-1" class="cloud-layer cloud-1"></div>
+        <div id="cloud-2" class="cloud-layer cloud-2"></div>
+        <div id="cloud-3" class="cloud-layer cloud-3"></div>
+    </div>
+
+    <!-- VERTICAL PAGE INDICATOR DOTS (fade in on switch, fade out after 3s) -->
+    <nav id="page-dots" aria-label="Pages" class="fixed right-4 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2.5 opacity-0 transition-opacity duration-500 pointer-events-none">
+        <span data-dot="0" class="w-2 h-2 rounded-full bg-white/30 transition-all duration-300"></span>
+        <span data-dot="1" class="w-2 h-2 rounded-full bg-white transition-all duration-300 scale-125"></span>
+    </nav>
 
     <!-- Top Floating Toolbar -->
     <header id="floating-toolbar" class="fixed top-3 right-6 flex items-center gap-3 z-30 opacity-0 transition-opacity duration-500 pointer-events-none">
@@ -160,96 +252,122 @@
     </div>
 
     <!-- OLED Burn-In Protection Shift Wrapper -->
-    <div id="burnin-wrapper" class="w-full max-w-md flex flex-col items-center justify-center z-10 relative px-4">
-        
-        <main class="w-full flex flex-col items-center gap-6 text-center">
+    <div id="burnin-wrapper" class="relative z-10 w-screen h-full overflow-hidden">
+        <div id="pages-track" class="flex flex-col">
 
-            <!-- Clock Section -->
-            <section class="flex flex-col items-center">
-                <div class="flex items-baseline justify-center text-white">
-                    <span id="clock-hours" class="clock-num text-6xl sm:text-7xl">12</span>
-                    <span class="clock-num text-5xl sm:text-6xl opacity-30 -mt-1 mx-1.5 font-bold">:</span>
-                    <span id="clock-minutes" class="clock-num text-6xl sm:text-7xl">00</span>
-                    <span id="clock-ampm" class="text-[10px] font-extrabold tracking-widest text-zinc-500 ml-2 uppercase">AM</span>
+            <!-- PAGE 1: Clock Only -->
+            <section class="standby-page flex items-center justify-center text-center">
+                <div class="flex flex-col items-center">
+                    <div class="flex items-baseline justify-center text-white">
+                        <span id="p1-hours" class="clock-num text-7xl sm:text-8xl">12</span>
+                        <span class="clock-num text-6xl sm:text-7xl opacity-30 -mt-1 mx-2 font-bold">:</span>
+                        <span id="p1-minutes" class="clock-num text-7xl sm:text-8xl">00</span>
+                        <span id="p1-ampm" class="text-xs font-extrabold tracking-widest text-zinc-400 ml-2.5 uppercase">PM</span>
+                    </div>
+                    <p id="p1-date" class="text-xs font-extrabold text-zinc-400 tracking-[0.22em] uppercase mt-3">
+                        SAT, DEC 19
+                    </p>
                 </div>
-                <p id="clock-date" class="text-xs font-extrabold text-zinc-400 tracking-[0.2em] uppercase mt-3">
-                    TUE, OCT 20
-                </p>
             </section>
 
-            <!-- Spotify Integration Section -->
-            <section class="w-full max-w-sm flex flex-col items-center gap-2 pt-1">
-                <div id="spotify-login-view" class="flex flex-col items-center gap-2">
-                    <button id="connect-spotify-btn" class="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full text-xs font-bold border border-white/10 transition-all transform active:scale-95">
-                        <i class="fa-brands fa-spotify text-sm text-white"></i>
-                        <span>Connect Spotify Account</span>
-                    </button>
-                    <p class="text-[9px] text-zinc-500 font-medium px-4 text-center">Hardcoded for GitHub Pages</p>
-                </div>
+            <!-- PAGE 2: Spotify StandBy Page -->
+            <section class="standby-page flex items-center justify-center text-center">
+                <main class="w-full max-w-md mx-auto flex flex-col items-center gap-4 text-center">
 
-                <!-- Floating Player Component -->
-                <div id="spotify-player-view" class="hidden w-full flex flex-col gap-3 py-1 px-1 transition-all duration-700 relative">
+                    <!-- Clock Section -->
+                    <div class="flex flex-col items-center">
+                        <div class="flex items-baseline justify-center text-white">
+                            <span id="clock-hours" class="clock-num text-5xl sm:text-6xl">12</span>
+                            <span class="clock-num text-4xl sm:text-5xl opacity-30 -mt-1 mx-1.5 font-bold">:</span>
+                            <span id="clock-minutes" class="clock-num text-5xl sm:text-6xl">00</span>
+                            <span id="clock-ampm" class="text-[10px] font-extrabold tracking-widest text-zinc-500 ml-2 uppercase">PM</span>
+                        </div>
+                        <p id="clock-date" class="text-[11px] font-extrabold text-zinc-400 tracking-[0.2em] uppercase mt-2">
+                            SAT, DEC 19
+                        </p>
+                    </div>
 
-                    <div class="flex items-center justify-between gap-3 relative z-10">
-                        <div id="spotify-banner" class="flex items-center gap-3 min-w-0 cursor-pointer group hover:opacity-80 transition-opacity">
-                            <img id="album-art" crossorigin="anonymous" src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=150&auto=format&fit=crop&q=80" alt="Album Art" class="w-11 h-11 rounded-xl object-cover flex-shrink-0 shadow-lg shadow-black/50 transition-transform duration-500 group-hover:scale-105">
-                            <div class="flex flex-col text-left min-w-0">
-                                <h4 id="track-title" class="text-xs font-extrabold text-white truncate leading-tight tracking-wide">Not Playing</h4>
-                                <p id="track-artist" class="text-[11px] font-bold text-zinc-400 truncate mt-0.5">Connect Spotify or select active device</p>
+                    <!-- Spotify Integration Section -->
+                    <div class="w-full max-w-sm flex flex-col items-center gap-2 pt-0.5">
+                        <div id="spotify-login-view" class="flex flex-col items-center gap-2">
+                            <button id="connect-spotify-btn" class="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full text-xs font-bold border border-white/10 transition-all transform active:scale-95">
+                                <i class="fa-brands fa-spotify text-sm text-white"></i>
+                                <span>Connect Spotify Account</span>
+                            </button>
+                            <p class="text-[9px] text-zinc-500 font-medium px-4 text-center">Hardcoded for GitHub Pages</p>
+                        </div>
+
+                        <!-- Floating Player Component -->
+                        <div id="spotify-player-view" class="hidden w-full flex flex-col gap-2.5 py-0.5 px-1 transition-all duration-700 relative">
+
+                            <div class="flex items-center justify-between gap-3 relative z-10">
+                                <div id="spotify-banner" class="flex items-center gap-3 min-w-0 cursor-pointer group hover:opacity-80 transition-opacity">
+                                    <img id="album-art" crossorigin="anonymous" src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=150&auto=format&fit=crop&q=80" alt="Album Art" class="w-11 h-11 rounded-xl object-cover flex-shrink-0 shadow-lg shadow-black/50 transition-transform duration-500 group-hover:scale-105">
+                                    <div class="flex flex-col text-left min-w-0">
+                                        <h4 id="track-title" class="text-xs font-extrabold text-white truncate leading-tight tracking-wide">Not Playing</h4>
+                                        <p id="track-artist" class="text-[11px] font-bold text-zinc-400 truncate mt-0.5">Connect Spotify or select active device</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <button id="shuffle-btn" class="text-zinc-600 hover:text-white transition text-xs" title="Shuffle">
+                                        <i class="fa-solid fa-shuffle"></i>
+                                    </button>
+                                    <button id="prev-btn" class="text-zinc-400 hover:text-white transition text-xs">
+                                        <i class="fa-solid fa-backward-step"></i>
+                                    </button>
+                                    <button id="play-btn" class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center text-xs font-bold transition transform active:scale-90 shadow-md">
+                                        <i id="play-icon" class="fa-solid fa-play ml-0.5"></i>
+                                    </button>
+                                    <button id="next-btn" class="text-zinc-400 hover:text-white transition text-xs">
+                                        <i class="fa-solid fa-forward-step"></i>
+                                    </button>
+                                    <button id="repeat-btn" class="text-zinc-600 hover:text-white transition text-xs" title="Repeat">
+                                        <i class="fa-solid fa-repeat"></i>
+                                    </button>
+                                    <button id="lyrics-toggle-btn" class="text-zinc-500 hover:text-white transition text-xs ml-0.5" title="Toggle Lyrics">
+                                        <i class="fa-solid fa-microphone-lines"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Growing White Pill Audio Bar -->
+                            <div class="flex items-center gap-2.5 w-full relative z-10 px-0.5">
+                                <span id="time-current" class="text-[9px] font-bold text-zinc-400 w-7 text-right tabular-nums">0:00</span>
+                                <div id="pill-scrubber" class="pill-track flex-1" role="slider" aria-label="Seek track">
+                                    <div id="pill-fill" class="pill-fill">
+                                        <span id="pill-thumb" class="pill-thumb"></span>
+                                    </div>
+                                </div>
+                                <span id="time-total" class="text-[9px] font-bold text-zinc-400 w-7 text-left tabular-nums">0:00</span>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="flex items-center gap-2.5 flex-shrink-0">
-                            <button id="shuffle-btn" class="text-zinc-600 hover:text-white transition text-xs" title="Shuffle">
-                                <i class="fa-solid fa-shuffle"></i>
-                            </button>
-                            <button id="prev-btn" class="text-zinc-400 hover:text-white transition text-xs">
-                                <i class="fa-solid fa-backward-step"></i>
-                            </button>
-                            <button id="play-btn" class="w-8 h-8 rounded-full bg-white text-black flex items-center justify-center text-xs font-bold transition transform active:scale-90 shadow-md">
-                                <i id="play-icon" class="fa-solid fa-play ml-0.5"></i>
-                            </button>
-                            <button id="next-btn" class="text-zinc-400 hover:text-white transition text-xs">
-                                <i class="fa-solid fa-forward-step"></i>
-                            </button>
-                            <button id="repeat-btn" class="text-zinc-600 hover:text-white transition text-xs" title="Repeat">
-                                <i class="fa-solid fa-repeat"></i>
-                            </button>
-                            <button id="lyrics-toggle-btn" class="text-zinc-500 hover:text-white transition text-xs ml-1" title="Toggle Lyrics">
-                                <i class="fa-solid fa-microphone-lines"></i>
-                            </button>
+                    <!-- Status Row -->
+                    <div class="flex items-center justify-center gap-5 text-zinc-400 text-xs font-extrabold tracking-wide">
+                        <div class="flex items-center gap-1.5">
+                            <i id="weather-icon" class="fa-solid fa-cloud text-zinc-300 text-xs"></i>
+                            <span id="weather-temp" class="text-zinc-200 tabular-nums">--°</span>
+                            <span id="weather-city" class="text-[10px] text-zinc-500 uppercase hidden sm:inline">Loading</span>
+                        </div>
+                        <span class="text-zinc-800">•</span>
+                        <div class="flex items-center gap-1.5">
+                            <i id="battery-icon" class="fa-solid fa-battery-three-quarters text-zinc-400 text-xs"></i>
+                            <span id="battery-level" class="text-zinc-200 tabular-nums">--%</span>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 w-full relative z-10 px-0.5">
-                        <span id="time-current" class="text-[9px] font-bold text-zinc-500 w-6 text-right">0:00</span>
-                        <input id="track-scrubber" type="range" min="0" max="100" value="0" class="w-full">
-                        <span id="time-total" class="text-[9px] font-bold text-zinc-500 w-6 text-left">0:00</span>
+                    <!-- TYPE 2 INLINE LYRICS CONTAINER (fixed height so it never pushes layout) -->
+                    <div id="type2-lyrics-container" class="hidden w-full max-w-sm h-11 flex flex-col items-center text-center justify-center overflow-hidden lyrics-mask">
+                        <p id="t2-current" class="text-[11px] font-extrabold text-white transition-all duration-300 smooth-lyric-slide truncate w-full px-2 leading-tight"></p>
+                        <p id="t2-next" class="text-[10px] font-medium text-zinc-400/70 transition-all duration-300 truncate w-full px-2 mt-0.5 leading-tight"></p>
                     </div>
-                </div>
+
+                </main>
             </section>
 
-            <!-- Status Row -->
-            <section class="flex items-center justify-center gap-5 text-zinc-400 text-xs font-extrabold tracking-wide">
-                <div class="flex items-center gap-1.5">
-                    <i id="weather-icon" class="fa-solid fa-sun text-zinc-400 text-xs"></i>
-                    <span id="weather-temp" class="text-zinc-200">72°F</span>
-                    <span id="weather-city" class="text-[10px] text-zinc-600 uppercase hidden sm:inline">Lakeshore</span>
-                </div>
-                <span class="text-zinc-800">•</span>
-                <div class="flex items-center gap-1.5">
-                    <i id="battery-icon" class="fa-solid fa-battery-three-quarters text-zinc-400 text-xs"></i>
-                    <span id="battery-level" class="text-zinc-200">85%</span>
-                </div>
-            </section>
-
-            <!-- TYPE 2 INLINE LYRICS CONTAINER -->
-            <div id="type2-lyrics-container" class="w-full max-w-sm flex flex-col items-center text-center h-14 justify-center overflow-hidden hidden">
-                <p id="t2-current" class="text-xs font-bold text-white transition-all duration-300 smooth-lyric-slide truncate px-2"></p>
-                <p id="t2-next" class="text-[10px] font-medium text-zinc-400/60 transition-all duration-300 truncate px-2 mt-0.5"></p>
-            </div>
-
-        </main>
+        </div>
     </div>
 
     <!-- SPOTIFY TRACK/ALBUM SELECTOR OVERLAY -->
@@ -302,8 +420,19 @@
                 </div>
 
                 <div class="flex items-center justify-between">
-                    <span class="text-zinc-300">Ambient Background Glow</span>
+                    <span class="text-zinc-300">Album Cloud Glow (Page 2)</span>
                     <input type="checkbox" id="cfg-glow" class="accent-white w-4 h-4 cursor-pointer" checked>
+                </div>
+
+                <div class="flex items-center justify-between">
+                    <span class="text-zinc-300">Page 1 Background</span>
+                    <div class="flex items-center gap-1.5">
+                        <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
+                            <button id="p1-bg-black" class="px-2 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold">Black</button>
+                            <button id="p1-bg-color" class="px-2 py-0.5 rounded-md text-zinc-400 font-extrabold">Color</button>
+                        </div>
+                        <input id="p1-color-picker" type="color" class="w-7 h-7 rounded-md bg-transparent border border-zinc-700 cursor-pointer" value="#1d4ed8">
+                    </div>
                 </div>
 
                 <div class="flex items-center justify-between">
@@ -333,11 +462,15 @@
     <!-- MAIN APP SCRIPT -->
     <script>
         const state = {
+            page: 1, // 0 = Clock Only, 1 = Spotify Page
             is12h: true,
-            tempUnit: localStorage.getItem('standby_temp_unit') || 'F',
-            tempC: 22,
+            tempUnit: localStorage.getItem('standby_temp_unit') || 'C',
+            tempC: 1,
+            weatherCode: 3,
             burnIn: true,
             glowEnabled: localStorage.getItem('standby_glow_enabled') !== 'false',
+            page1BgMode: localStorage.getItem('standby_p1_bg_mode') || 'black',
+            page1Color: localStorage.getItem('standby_p1_color') || '#1d4ed8',
             lyricsType: localStorage.getItem('standby_lyrics_type') || '2',
             lyricsActive: false,
             spotifyClientId: 'dac8f42143164aa28813f12d9a23e2f7',
@@ -345,14 +478,21 @@
             isPlaying: false,
             isShuffle: false,
             repeatState: 'off',
-            trackDuration: 0,
-            trackProgress: 0,
+            trackDuration: 0, // seconds
+            trackProgress: 0, // seconds (exact float from poll)
+            smoothProgress: 0, // seconds (interpolated every frame)
             lastFetchTime: 0,
             isScrubbing: false,
+            scrubHoldTimer: null,
             pollInterval: null,
-            localTickInterval: null,
             hideToolbarTimeout: null,
+            hideDotsTimeout: null,
             currentImageSrc: '',
+            albumPalette: [
+                [30, 64, 175],
+                [15, 118, 110],
+                [88, 28, 135]
+            ],
             deferredPrompt: null,
             wakeLock: null,
             currentAlbumId: null,
@@ -367,6 +507,12 @@
             lastActiveLyricIdx: -1
         };
 
+        const pagesTrack = document.getElementById('pages-track');
+        const pageDots = document.getElementById('page-dots');
+        const cloud1 = document.getElementById('cloud-1');
+        const cloud2 = document.getElementById('cloud-2');
+        const cloud3 = document.getElementById('cloud-3');
+
         const floatingToolbar = document.getElementById('floating-toolbar');
         const settingsModal = document.getElementById('settings-modal');
         const spotifyDrawer = document.getElementById('spotify-drawer');
@@ -380,12 +526,15 @@
         const tabSavedAlbums = document.getElementById('tab-saved-albums');
         const tabSaved = document.getElementById('tab-saved');
 
-        const ambientGlow = document.getElementById('ambient-glow');
         const albumArt = document.getElementById('album-art');
         const clockHours = document.getElementById('clock-hours');
         const clockMinutes = document.getElementById('clock-minutes');
         const clockAmpm = document.getElementById('clock-ampm');
         const clockDate = document.getElementById('clock-date');
+        const p1Hours = document.getElementById('p1-hours');
+        const p1Minutes = document.getElementById('p1-minutes');
+        const p1Ampm = document.getElementById('p1-ampm');
+        const p1Date = document.getElementById('p1-date');
         const burninWrapper = document.getElementById('burnin-wrapper');
 
         const connectSpotifyBtn = document.getElementById('connect-spotify-btn');
@@ -400,7 +549,9 @@
         const shuffleBtn = document.getElementById('shuffle-btn');
         const repeatBtn = document.getElementById('repeat-btn');
         const lyricsToggleBtn = document.getElementById('lyrics-toggle-btn');
-        const trackScrubber = document.getElementById('track-scrubber');
+
+        const pillScrubber = document.getElementById('pill-scrubber');
+        const pillFill = document.getElementById('pill-fill');
         const timeCurrent = document.getElementById('time-current');
         const timeTotal = document.getElementById('time-total');
         
@@ -417,6 +568,9 @@
         const cfg12h = document.getElementById('cfg-12h');
         const cfgBurnin = document.getElementById('cfg-burnin');
         const cfgGlow = document.getElementById('cfg-glow');
+        const p1BgBlack = document.getElementById('p1-bg-black');
+        const p1BgColor = document.getElementById('p1-bg-color');
+        const p1ColorPicker = document.getElementById('p1-color-picker');
         const lyricsType1Btn = document.getElementById('lyrics-type-1');
         const lyricsType2Btn = document.getElementById('lyrics-type-2');
         const unitC = document.getElementById('unit-c');
@@ -424,10 +578,112 @@
         const spotifyAccountStatus = document.getElementById('spotify-account-status');
         const logoutSpotifyBtn = document.getElementById('logout-spotify-btn');
         const weatherTemp = document.getElementById('weather-temp');
+        const weatherCity = document.getElementById('weather-city');
+        const weatherIcon = document.getElementById('weather-icon');
 
         const REDIRECT_URI = window.location.origin + window.location.pathname.split('?')[0].split('#')[0];
 
         cfgGlow.checked = state.glowEnabled;
+        p1ColorPicker.value = state.page1Color;
+
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const num = parseInt(clean, 16);
+            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+        }
+
+        function applyCloudColors() {
+            if (state.page === 0) {
+                if (state.page1BgMode === 'black') {
+                    cloud1.style.opacity = '0';
+                    cloud2.style.opacity = '0';
+                    cloud3.style.opacity = '0';
+                    return;
+                }
+                const [r, g, b] = hexToRgb(state.page1Color);
+                cloud1.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.55)`;
+                cloud2.style.backgroundColor = `rgba(${Math.min(255, r + 35)}, ${Math.min(255, g + 25)}, ${Math.min(255, b + 45)}, 0.42)`;
+                cloud3.style.backgroundColor = `rgba(${Math.max(0, r - 30)}, ${Math.max(0, g - 15)}, ${Math.min(255, b + 35)}, 0.38)`;
+                cloud1.style.opacity = '0.85';
+                cloud2.style.opacity = '0.75';
+                cloud3.style.opacity = '0.7';
+                return;
+            }
+
+            if (!state.glowEnabled) {
+                cloud1.style.opacity = '0';
+                cloud2.style.opacity = '0';
+                cloud3.style.opacity = '0';
+                return;
+            }
+            const [c1, c2, c3] = state.albumPalette;
+            cloud1.style.backgroundColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.58)`;
+            cloud2.style.backgroundColor = `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.46)`;
+            cloud3.style.backgroundColor = `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.42)`;
+            cloud1.style.opacity = '0.85';
+            cloud2.style.opacity = '0.78';
+            cloud3.style.opacity = '0.72';
+        }
+
+        function applyPage1BgUI() {
+            p1BgBlack.className = state.page1BgMode === 'black'
+                ? 'px-2 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            p1BgColor.className = state.page1BgMode === 'color'
+                ? 'px-2 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            applyCloudColors();
+        }
+        applyPage1BgUI();
+
+        function setPage(index) {
+            state.page = Math.max(0, Math.min(1, index));
+            pagesTrack.style.transform = `translate3d(0, -${state.page * 100}dvh, 0)`;
+
+            document.querySelectorAll('#page-dots [data-dot]').forEach((dot, i) => {
+                dot.className = i === state.page
+                    ? 'w-2 h-2 rounded-full bg-white transition-all duration-300 scale-125'
+                    : 'w-2 h-2 rounded-full bg-white/30 transition-all duration-300';
+            });
+
+            pageDots.classList.remove('opacity-0');
+            pageDots.classList.add('opacity-100');
+            clearTimeout(state.hideDotsTimeout);
+            state.hideDotsTimeout = setTimeout(() => {
+                pageDots.classList.remove('opacity-100');
+                pageDots.classList.add('opacity-0');
+            }, 3000);
+
+            applyCloudColors();
+        }
+
+        // Swipe up / down to switch pages
+        let touchStartY = 0;
+        let touchStartX = 0;
+        let touchHandled = false;
+
+        window.addEventListener('touchstart', (e) => {
+            showToolbar();
+            if (e.target.closest('#pill-scrubber, #settings-modal, #spotify-drawer, #lyrics-fullscreen-view')) return;
+            touchStartY = e.touches[0].clientY;
+            touchStartX = e.touches[0].clientX;
+            touchHandled = false;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (touchHandled || e.target.closest('#pill-scrubber, #settings-modal, #spotify-drawer, #lyrics-fullscreen-view')) return;
+            const dy = e.touches[0].clientY - touchStartY;
+            const dx = e.touches[0].clientX - touchStartX;
+            if (Math.abs(dy) > 55 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+                setPage(dy < 0 ? state.page + 1 : state.page - 1);
+                touchHandled = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('wheel', (e) => {
+            if (e.target.closest('#settings-modal, #spotify-drawer, #lyrics-fullscreen-view')) return;
+            if (Math.abs(e.deltaY) > 35) setPage(e.deltaY > 0 ? state.page + 1 : state.page - 1);
+        }, { passive: true });
 
         function applyLyricsStyleUI() {
             if (state.lyricsType === '1') {
@@ -444,15 +700,49 @@
             if (state.tempUnit === 'F') {
                 unitF.className = 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold';
                 unitC.className = 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
-                const tempF = Math.round((state.tempC * 9/5) + 32);
+                const tempF = Math.round((state.tempC * 9 / 5) + 32);
                 weatherTemp.textContent = `${tempF}°F`;
             } else {
                 unitC.className = 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold';
                 unitF.className = 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
-                weatherTemp.textContent = `${state.tempC}°C`;
+                weatherTemp.textContent = `${Math.round(state.tempC)}°C`;
             }
+
+            const code = state.weatherCode;
+            if (code === 0) weatherIcon.className = 'fa-solid fa-sun text-zinc-300 text-xs';
+            else if (code <= 3) weatherIcon.className = 'fa-solid fa-cloud-sun text-zinc-300 text-xs';
+            else if (code >= 71 && code <= 86) weatherIcon.className = 'fa-solid fa-snowflake text-zinc-300 text-xs';
+            else if (code >= 51) weatherIcon.className = 'fa-solid fa-cloud-rain text-zinc-300 text-xs';
+            else weatherIcon.className = 'fa-solid fa-cloud text-zinc-300 text-xs';
         }
         applyTempUnitUI();
+
+        async function fetchWeatherByCoords(lat, lon, label) {
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`);
+                const data = await res.json();
+                if (data.current) {
+                    state.tempC = data.current.temperature_2m;
+                    state.weatherCode = data.current.weather_code;
+                    if (label) weatherCity.textContent = label;
+                    applyTempUnitUI();
+                }
+            } catch (e) {}
+        }
+
+        function initWeather() {
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => fetchWeatherByCoords(pos.coords.latitude, pos.coords.longitude, 'Local'),
+                    () => fetchWeatherByCoords(42.32, -82.88, 'Tecumseh'),
+                    { timeout: 6000 }
+                );
+            } else {
+                fetchWeatherByCoords(42.32, -82.88, 'Tecumseh');
+            }
+        }
+        initWeather();
+        setInterval(initWeather, 15 * 60 * 1000);
 
         async function requestWakeLock() {
             if ('wakeLock' in navigator) {
@@ -483,31 +773,38 @@
             const now = new Date();
             let h = now.getHours();
             const m = String(now.getMinutes()).padStart(2, '0');
+            const ampm = h >= 12 ? 'PM' : 'AM';
             
             if (state.is12h) {
-                const ampm = h >= 12 ? 'PM' : 'AM';
                 h = h % 12 || 12;
                 clockAmpm.textContent = ampm;
                 clockAmpm.style.display = 'inline';
+                p1Ampm.textContent = ampm;
+                p1Ampm.style.display = 'inline';
             } else {
                 clockAmpm.style.display = 'none';
+                p1Ampm.style.display = 'none';
                 h = String(h).padStart(2, '0');
             }
 
             clockHours.textContent = h;
             clockMinutes.textContent = m;
+            p1Hours.textContent = h;
+            p1Minutes.textContent = m;
 
             const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
             const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-            clockDate.textContent = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+            const dateStr = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+            clockDate.textContent = dateStr;
+            p1Date.textContent = dateStr;
         }
         setInterval(updateClock, 1000);
         updateClock();
 
         function applyBurnInShift() {
             if (!state.burnIn) return;
-            const x = (Math.random() - 0.5) * 16;
-            const y = (Math.random() - 0.5) * 16;
+            const x = (Math.random() - 0.5) * 14;
+            const y = (Math.random() - 0.5) * 14;
             burninWrapper.style.transform = `translate(${x}px, ${y}px)`;
         }
         setInterval(applyBurnInShift, 60000);
@@ -526,17 +823,11 @@
             }, 2000);
         }
 
-        window.addEventListener('touchstart', showToolbar, { passive: true });
         window.addEventListener('mousemove', showToolbar, { passive: true });
         window.addEventListener('click', showToolbar, { passive: true });
 
         function updateAmbientColor(imgSrc) {
-            if (!state.glowEnabled) {
-                ambientGlow.style.background = 'transparent';
-                state.dominantColorStr = '#041d42';
-                return;
-            }
-            if (state.currentImageSrc === imgSrc) return;
+            if (!imgSrc || state.currentImageSrc === imgSrc) return;
             state.currentImageSrc = imgSrc;
 
             const img = new Image();
@@ -545,11 +836,12 @@
             img.onload = () => {
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d');
-                canvas.width = 32;
-                canvas.height = 32;
-                ctx.drawImage(img, 0, 0, 32, 32);
-                const imageData = ctx.getImageData(0, 0, 32, 32).data;
+                canvas.width = 24;
+                canvas.height = 24;
+                ctx.drawImage(img, 0, 0, 24, 24);
+                const imageData = ctx.getImageData(0, 0, 24, 24).data;
 
+                const buckets = [];
                 let bestR = 20, bestG = 40, bestB = 80;
                 let maxScore = -1;
 
@@ -563,21 +855,33 @@
                     const chroma = max - min;
                     const brightness = (r * 299 + g * 587 + b * 114) / 1000;
 
-                    if (brightness > 20 && brightness < 230 && chroma > 15) {
-                        const score = chroma * 3 + (128 - Math.abs(brightness - 128));
-                        if (score > maxScore) {
-                            maxScore = score;
-                            bestR = r;
-                            bestG = g;
-                            bestB = b;
+                    if (brightness > 20 && brightness < 235) {
+                        buckets.push([r, g, b]);
+                        if (chroma > 15) {
+                            const score = chroma * 3 + (128 - Math.abs(brightness - 128));
+                            if (score > maxScore) {
+                                maxScore = score;
+                                bestR = r;
+                                bestG = g;
+                                bestB = b;
+                            }
                         }
                     }
                 }
 
+                if (buckets.length >= 3) {
+                    state.albumPalette = [
+                        [bestR, bestG, bestB],
+                        buckets[Math.floor(buckets.length * 0.45)],
+                        buckets[Math.floor(buckets.length * 0.8)]
+                    ];
+                } else {
+                    state.albumPalette = [[bestR, bestG, bestB], [bestR, bestG, bestB], [bestR, bestG, bestB]];
+                }
+
                 state.dominantColorStr = `rgb(${Math.floor(bestR * 0.35)}, ${Math.floor(bestG * 0.35)}, ${Math.floor(bestB * 0.35)})`;
                 lyricsFullscreenView.style.backgroundColor = state.dominantColorStr;
-
-                ambientGlow.style.background = `radial-gradient(ellipse 60% 75% at 50% 50%, rgba(${bestR},${bestG},${bestB}, 0.85) 0%, rgba(${bestR},${bestG},${bestB}, 0.30) 55%, rgba(0,0,0,0) 85%)`;
+                applyCloudColors();
             };
         }
 
@@ -695,7 +999,7 @@
             try {
                 const cleanTrackName = trackName.split('(')[0].trim();
                 const cleanArtistName = artistName.split(',')[0].trim();
-                const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTrackName)}&artist_name=${encodeURIComponent(cleanArtistName)}&duration=${durationSecs}`;
+                const url = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTrackName)}&artist_name=${encodeURIComponent(cleanArtistName)}&duration=${Math.floor(durationSecs)}`;
                 const res = await fetch(url);
                 
                 if (res.ok) {
@@ -771,7 +1075,7 @@
             });
         }
 
-        function updateLyricsDisplay() {
+        function updateLyricsDisplay(currentSecs = state.smoothProgress) {
             if (!state.lyricsActive) {
                 lyricsFullscreenView.classList.add('hidden');
                 type2Container.classList.add('hidden');
@@ -781,7 +1085,7 @@
             let activeIdx = -1;
             if (state.hasLyrics && state.syncedLyrics.length > 0) {
                 for (let i = 0; i < state.syncedLyrics.length; i++) {
-                    if (state.trackProgress >= state.syncedLyrics[i].time) {
+                    if (currentSecs >= state.syncedLyrics[i].time) {
                         activeIdx = i;
                     }
                 }
@@ -875,7 +1179,8 @@
                         repeatBtn.className = 'text-green-400 transition text-xs relative after:content-["1"] after:absolute after:-bottom-1 after:-right-1 after:text-[8px] after:font-bold';
                     }
 
-                    state.trackDuration = Math.floor(data.item.duration_ms / 1000);
+                    state.trackDuration = data.item.duration_ms / 1000;
+                    timeTotal.textContent = formatTime(state.trackDuration);
 
                     if (newTrackName !== state.currentTrackName || newArtistName !== state.currentArtistName) {
                         state.currentTrackName = newTrackName;
@@ -884,36 +1189,83 @@
                     }
                     
                     if (!state.isScrubbing) {
-                        state.trackProgress = Math.floor(data.progress_ms / 1000);
-                        state.lastFetchTime = Date.now();
-                        updateScrubberUI();
-                        updateLyricsDisplay();
+                        state.trackProgress = data.progress_ms / 1000;
+                        state.lastFetchTime = performance.now();
                     }
                 }
             } catch (e) {}
         }
 
-        function localProgressTick() {
-            if (state.isPlaying && !state.isScrubbing && state.trackDuration > 0) {
-                state.trackProgress++;
-                if (state.trackProgress > state.trackDuration) {
-                    state.trackProgress = state.trackDuration;
-                }
-                updateScrubberUI();
-                updateLyricsDisplay();
+        // Smooth 60fps Growing White Pill Audio Bar animation loop
+        function animatePillBar(now) {
+            if (!state.isScrubbing && state.trackDuration > 0) {
+                const elapsed = state.isPlaying ? (now - state.lastFetchTime) / 1000 : 0;
+                const expected = Math.min(state.trackDuration, state.trackProgress + elapsed);
+                state.smoothProgress += (expected - state.smoothProgress) * 0.14;
+
+                const pct = Math.max(0, Math.min(100, (state.smoothProgress / state.trackDuration) * 100));
+                pillFill.style.width = `${pct}%`;
+                timeCurrent.textContent = formatTime(state.smoothProgress);
+                updateLyricsDisplay(state.smoothProgress);
             }
+            requestAnimationFrame(animatePillBar);
+        }
+        requestAnimationFrame(animatePillBar);
+
+        function getPointerRatio(clientX) {
+            const rect = pillScrubber.getBoundingClientRect();
+            return Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
         }
 
-        function updateScrubberUI() {
+        pillScrubber.addEventListener('pointerdown', (e) => {
             if (!state.trackDuration) return;
-            trackScrubber.value = (state.trackProgress / state.trackDuration) * 100;
-            timeCurrent.textContent = formatTime(state.trackProgress);
-            timeTotal.textContent = formatTime(state.trackDuration);
-        }
+            e.stopPropagation();
+            pillScrubber.setPointerCapture(e.pointerId);
+            state.isScrubbing = true;
+            pillScrubber.classList.add('scrubbing');
+
+            const ratio = getPointerRatio(e.clientX);
+            const currentRatio = state.smoothProgress / state.trackDuration;
+            if (Math.abs(ratio - currentRatio) < 0.08) {
+                pillScrubber.classList.add('edge-ready');
+            }
+            state.scrubHoldTimer = setTimeout(() => {
+                pillScrubber.classList.add('edge-ready');
+            }, 150);
+
+            const targetSecs = ratio * state.trackDuration;
+            pillFill.style.width = `${ratio * 100}%`;
+            timeCurrent.textContent = formatTime(targetSecs);
+        });
+
+        pillScrubber.addEventListener('pointermove', (e) => {
+            if (!state.isScrubbing || !state.trackDuration) return;
+            const ratio = getPointerRatio(e.clientX);
+            pillFill.style.width = `${ratio * 100}%`;
+            timeCurrent.textContent = formatTime(ratio * state.trackDuration);
+        });
+
+        const finishScrub = (e) => {
+            if (!state.isScrubbing) return;
+            clearTimeout(state.scrubHoldTimer);
+            state.isScrubbing = false;
+            pillScrubber.classList.remove('scrubbing', 'edge-ready');
+            if (state.trackDuration > 0) {
+                const ratio = getPointerRatio(e.clientX);
+                const targetSecs = ratio * state.trackDuration;
+                state.trackProgress = targetSecs;
+                state.smoothProgress = targetSecs;
+                state.lastFetchTime = performance.now();
+                seekSpotifyPlayback(Math.floor(targetSecs * 1000));
+            }
+        };
+        pillScrubber.addEventListener('pointerup', finishScrub);
+        pillScrubber.addEventListener('pointercancel', finishScrub);
 
         function formatTime(secs) {
-            const m = Math.floor(secs / 60);
-            const s = Math.floor(secs % 60);
+            const safe = Math.max(0, Math.floor(secs));
+            const m = Math.floor(safe / 60);
+            const s = safe % 60;
             return `${m}:${s < 10 ? '0' : ''}${s}`;
         }
 
@@ -1161,10 +1513,7 @@
                 
                 fetchCurrentPlayback();
                 if (state.pollInterval) clearInterval(state.pollInterval);
-                if (state.localTickInterval) clearInterval(state.localTickInterval);
-                
-                state.pollInterval = setInterval(fetchCurrentPlayback, 5000);
-                state.localTickInterval = setInterval(localProgressTick, 1000);
+                state.pollInterval = setInterval(fetchCurrentPlayback, 4000);
             }
         }
 
@@ -1179,23 +1528,6 @@
         tabRecent.addEventListener('click', () => loadDrawerTabContent('recent'));
         tabSavedAlbums.addEventListener('click', () => loadDrawerTabContent('saved-albums'));
         tabSaved.addEventListener('click', () => loadDrawerTabContent('saved'));
-
-        trackScrubber.addEventListener('input', (e) => {
-            state.isScrubbing = true;
-            if (state.trackDuration > 0) {
-                const targetSecs = Math.floor((e.target.value / 100) * state.trackDuration);
-                timeCurrent.textContent = formatTime(targetSecs);
-            }
-        });
-
-        trackScrubber.addEventListener('change', (e) => {
-            if (state.trackDuration > 0) {
-                const targetSecs = Math.floor((e.target.value / 100) * state.trackDuration);
-                state.trackProgress = targetSecs;
-                seekSpotifyPlayback(targetSecs * 1000);
-            }
-            state.isScrubbing = false;
-        });
 
         connectSpotifyBtn.addEventListener('click', redirectToSpotifyAuth);
         
@@ -1214,9 +1546,9 @@
         lyricsToggleBtn.addEventListener('click', () => {
             state.lyricsActive = !state.lyricsActive;
             if (state.lyricsActive) {
-                lyricsToggleBtn.className = 'text-green-400 transition text-xs ml-1';
+                lyricsToggleBtn.className = 'text-green-400 transition text-xs ml-0.5';
             } else {
-                lyricsToggleBtn.className = 'text-zinc-500 hover:text-white transition text-xs ml-1';
+                lyricsToggleBtn.className = 'text-zinc-500 hover:text-white transition text-xs ml-0.5';
             }
             state.lastActiveLyricIdx = -1;
             renderType1FullLyrics();
@@ -1225,7 +1557,7 @@
 
         closeFullscreenLyrics.addEventListener('click', () => {
             state.lyricsActive = false;
-            lyricsToggleBtn.className = 'text-zinc-500 hover:text-white transition text-xs ml-1';
+            lyricsToggleBtn.className = 'text-zinc-500 hover:text-white transition text-xs ml-0.5';
             updateLyricsDisplay();
         });
 
@@ -1237,7 +1569,6 @@
             logoutSpotifyBtn.classList.add('hidden');
             spotifyAccountStatus.textContent = "Spotify: Not Connected";
             if (state.pollInterval) clearInterval(state.pollInterval);
-            if (state.localTickInterval) clearInterval(state.localTickInterval);
         });
 
         window.addEventListener('beforeinstallprompt', (e) => {
@@ -1273,12 +1604,27 @@
         cfgGlow.addEventListener('change', (e) => {
             state.glowEnabled = e.target.checked;
             localStorage.setItem('standby_glow_enabled', state.glowEnabled);
-            if (!state.glowEnabled) {
-                ambientGlow.style.background = 'transparent';
-            } else {
-                state.currentImageSrc = '';
-                if (albumArt.src) updateAmbientColor(albumArt.src);
-            }
+            applyCloudColors();
+        });
+
+        p1BgBlack.addEventListener('click', () => {
+            state.page1BgMode = 'black';
+            localStorage.setItem('standby_p1_bg_mode', 'black');
+            applyPage1BgUI();
+        });
+
+        p1BgColor.addEventListener('click', () => {
+            state.page1BgMode = 'color';
+            localStorage.setItem('standby_p1_bg_mode', 'color');
+            applyPage1BgUI();
+        });
+
+        p1ColorPicker.addEventListener('input', (e) => {
+            state.page1Color = e.target.value;
+            state.page1BgMode = 'color';
+            localStorage.setItem('standby_p1_color', state.page1Color);
+            localStorage.setItem('standby_p1_bg_mode', 'color');
+            applyPage1BgUI();
         });
 
         lyricsType1Btn.addEventListener('click', () => {
@@ -1309,6 +1655,7 @@
             applyTempUnitUI();
         });
 
+        setPage(1);
         handleSpotifyCallback();
         initSpotifyPlayer();
     </script>
