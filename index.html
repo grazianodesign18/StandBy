@@ -98,58 +98,73 @@
             letter-spacing: 0.02em;
         }
 
-        /* Breathing cloud gradient background */
-        .cloud-layer {
+        /* Slow-warping grainy mesh gradient background */
+        #ambient-glow {
+            background-color: #000000;
+            overflow: hidden;
+        }
+        .mesh-warp {
             position: absolute;
-            border-radius: 9999px;
-            filter: blur(85px);
-            opacity: 0;
-            will-change: transform, opacity, background-color;
-            transition: background-color 1.2s ease, opacity 0.8s ease;
+            inset: -35%;
+            width: 170%;
+            height: 170%;
+            filter: blur(55px) contrast(1.12);
+            transform-origin: center center;
+            transition: background 1.4s ease, opacity 0.8s ease;
+            will-change: transform, opacity;
         }
-        .cloud-1 {
-            width: 72vw; height: 72vh;
-            top: -18%; left: -12%;
-            animation: cloudBreath1 13s ease-in-out infinite;
+        .mesh-1 {
+            animation: warpFlowA 20s ease-in-out infinite;
         }
-        .cloud-2 {
-            width: 68vw; height: 64vh;
-            bottom: -22%; right: -14%;
-            animation: cloudBreath2 16s ease-in-out infinite;
+        .mesh-2 {
+            mix-blend-mode: screen;
+            animation: warpFlowB 26s ease-in-out infinite;
         }
-        .cloud-3 {
-            width: 56vw; height: 56vh;
-            top: 22%; left: 26%;
-            animation: cloudBreath3 19s ease-in-out infinite;
+        .mesh-grain {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.16;
+            mix-blend-mode: overlay;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
-        @keyframes cloudBreath1 {
-            0%, 100% { transform: translate(0, 0) scale(0.95); }
-            50% { transform: translate(8vw, 6vh) scale(1.16); }
+        @keyframes warpFlowA {
+            0%, 100% {
+                transform: translate3d(-4%, -2%, 0) rotate(-6deg) scale(1);
+            }
+            50% {
+                transform: translate3d(5%, 4%, 0) rotate(5deg) scale(1.14);
+            }
         }
-        @keyframes cloudBreath2 {
-            0%, 100% { transform: translate(0, 0) scale(1.08); }
-            50% { transform: translate(-9vw, -7vh) scale(0.92); }
-        }
-        @keyframes cloudBreath3 {
-            0%, 100% { transform: translate(0, 0) scale(0.9); }
-            50% { transform: translate(5vw, -8vh) scale(1.18); }
+        @keyframes warpFlowB {
+            0%, 100% {
+                transform: translate3d(6%, 3%, 0) rotate(8deg) scale(1.08);
+            }
+            50% {
+                transform: translate3d(-6%, -5%, 0) rotate(-7deg) scale(0.95);
+            }
         }
 
-        /* Pages track */
+        /* Pages container (fixes flexbox squishing on mobile) */
         #pages-track {
+            position: relative;
             width: 100vw;
             height: 100dvh;
-            transform: translate3d(0, 0, 0);
-            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-            will-change: transform;
+            overflow: hidden;
         }
         .standby-page {
+            position: absolute;
+            inset: 0;
             width: 100vw;
             height: 100dvh;
             padding-left: max(1.25rem, env(safe-area-inset-left));
             padding-right: max(1.25rem, env(safe-area-inset-right));
             padding-top: env(safe-area-inset-top);
             padding-bottom: env(safe-area-inset-bottom);
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+            will-change: transform, opacity;
         }
 
         /* Growing white pill audio bar */
@@ -217,11 +232,11 @@
 </head>
 <body class="w-screen bg-amoled text-white select-none relative overflow-hidden">
 
-    <!-- BREATHING CLOUD GRADIENT BACKGROUND -->
+    <!-- WARPING GRAINY GRADIENT BACKGROUND -->
     <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
-        <div id="cloud-1" class="cloud-layer cloud-1"></div>
-        <div id="cloud-2" class="cloud-layer cloud-2"></div>
-        <div id="cloud-3" class="cloud-layer cloud-3"></div>
+        <div id="mesh-1" class="mesh-warp mesh-1"></div>
+        <div id="mesh-2" class="mesh-warp mesh-2"></div>
+        <div class="mesh-grain"></div>
     </div>
 
     <!-- VERTICAL PAGE INDICATOR DOTS (fade in on switch, fade out after 3s) -->
@@ -253,7 +268,7 @@
 
     <!-- OLED Burn-In Protection Shift Wrapper -->
     <div id="burnin-wrapper" class="relative z-10 w-screen h-full overflow-hidden">
-        <div id="pages-track" class="flex flex-col">
+        <div id="pages-track">
 
             <!-- PAGE 1: Clock Only -->
             <section class="standby-page flex items-center justify-center text-center">
@@ -478,9 +493,9 @@
             isPlaying: false,
             isShuffle: false,
             repeatState: 'off',
-            trackDuration: 0, // seconds
-            trackProgress: 0, // seconds (exact float from poll)
-            smoothProgress: 0, // seconds (interpolated every frame)
+            trackDuration: 0,
+            trackProgress: 0,
+            smoothProgress: 0,
             lastFetchTime: 0,
             isScrubbing: false,
             scrubHoldTimer: null,
@@ -507,11 +522,10 @@
             lastActiveLyricIdx: -1
         };
 
-        const pagesTrack = document.getElementById('pages-track');
+        const pages = document.querySelectorAll('.standby-page');
         const pageDots = document.getElementById('page-dots');
-        const cloud1 = document.getElementById('cloud-1');
-        const cloud2 = document.getElementById('cloud-2');
-        const cloud3 = document.getElementById('cloud-3');
+        const mesh1 = document.getElementById('mesh-1');
+        const mesh2 = document.getElementById('mesh-2');
 
         const floatingToolbar = document.getElementById('floating-toolbar');
         const settingsModal = document.getElementById('settings-modal');
@@ -592,37 +606,46 @@
             return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
         }
 
+        function buildWarpGradients(primaryRgb, secondaryRgb) {
+            const [r1, g1, b1] = primaryRgb;
+            const [r2, g2, b2] = secondaryRgb;
+            const hiR = Math.min(255, Math.round(r1 * 0.65 + 110));
+            const hiG = Math.min(255, Math.round(g1 * 0.72 + 120));
+            const hiB = Math.min(255, Math.round(b1 * 0.8 + 135));
+
+            mesh1.style.background = `
+                radial-gradient(ellipse 52% 88% at 88% 72%, rgba(${hiR}, ${hiG}, ${hiB}, 0.92) 0%, rgba(${r1}, ${g1}, ${b1}, 0.55) 38%, rgba(0, 0, 0, 0) 72%),
+                radial-gradient(ellipse 75% 42% at 22% 92%, rgba(${r2}, ${g2}, ${b2}, 0.62) 0%, rgba(0, 0, 0, 0) 68%)
+            `;
+            mesh2.style.background = `
+                radial-gradient(ellipse 46% 95% at 78% 18%, rgba(${r1}, ${g1}, ${b1}, 0.42) 0%, rgba(0, 0, 0, 0) 65%),
+                radial-gradient(ellipse 35% 70% at 94% 85%, rgba(${hiR}, ${hiG}, ${hiB}, 0.55) 0%, rgba(0, 0, 0, 0) 62%)
+            `;
+        }
+
         function applyCloudColors() {
             if (state.page === 0) {
                 if (state.page1BgMode === 'black') {
-                    cloud1.style.opacity = '0';
-                    cloud2.style.opacity = '0';
-                    cloud3.style.opacity = '0';
+                    mesh1.style.opacity = '0';
+                    mesh2.style.opacity = '0';
                     return;
                 }
                 const [r, g, b] = hexToRgb(state.page1Color);
-                cloud1.style.backgroundColor = `rgba(${r}, ${g}, ${b}, 0.55)`;
-                cloud2.style.backgroundColor = `rgba(${Math.min(255, r + 35)}, ${Math.min(255, g + 25)}, ${Math.min(255, b + 45)}, 0.42)`;
-                cloud3.style.backgroundColor = `rgba(${Math.max(0, r - 30)}, ${Math.max(0, g - 15)}, ${Math.min(255, b + 35)}, 0.38)`;
-                cloud1.style.opacity = '0.85';
-                cloud2.style.opacity = '0.75';
-                cloud3.style.opacity = '0.7';
+                buildWarpGradients([r, g, b], [Math.max(0, r - 30), Math.max(0, g - 15), Math.min(255, b + 35)]);
+                mesh1.style.opacity = '1';
+                mesh2.style.opacity = '0.8';
                 return;
             }
 
             if (!state.glowEnabled) {
-                cloud1.style.opacity = '0';
-                cloud2.style.opacity = '0';
-                cloud3.style.opacity = '0';
+                mesh1.style.opacity = '0';
+                mesh2.style.opacity = '0';
                 return;
             }
-            const [c1, c2, c3] = state.albumPalette;
-            cloud1.style.backgroundColor = `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, 0.58)`;
-            cloud2.style.backgroundColor = `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.46)`;
-            cloud3.style.backgroundColor = `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.42)`;
-            cloud1.style.opacity = '0.85';
-            cloud2.style.opacity = '0.78';
-            cloud3.style.opacity = '0.72';
+            const [c1, c2] = state.albumPalette;
+            buildWarpGradients(c1, c2);
+            mesh1.style.opacity = '1';
+            mesh2.style.opacity = '0.8';
         }
 
         function applyPage1BgUI() {
@@ -637,8 +660,14 @@
         applyPage1BgUI();
 
         function setPage(index) {
-            state.page = Math.max(0, Math.min(1, index));
-            pagesTrack.style.transform = `translate3d(0, -${state.page * 100}dvh, 0)`;
+            state.page = Math.max(0, Math.min(pages.length - 1, index));
+
+            pages.forEach((p, i) => {
+                const offset = (i - state.page) * 100;
+                p.style.transform = `translate3d(0, ${offset}%, 0)`;
+                p.style.opacity = i === state.page ? '1' : '0';
+                p.style.pointerEvents = i === state.page ? 'auto' : 'none';
+            });
 
             document.querySelectorAll('#page-dots [data-dot]').forEach((dot, i) => {
                 dot.className = i === state.page
