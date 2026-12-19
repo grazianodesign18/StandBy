@@ -94,7 +94,7 @@
             letter-spacing: 0.02em;
         }
 
-        /* Sculpted OLED ribbon mesh + tactile film grain */
+        /* Breathing OLED gradient + locked analog grain */
         #ambient-glow {
             background-color: #000000;
             overflow: hidden;
@@ -105,8 +105,7 @@
             width: 100%;
             height: 100%;
             opacity: 0;
-            transition: opacity 1s ease;
-            filter: contrast(1.28) brightness(0.98);
+            transition: opacity 1.2s ease;
             will-change: opacity;
         }
         .mesh-grain {
@@ -114,10 +113,10 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            opacity: 0.26;
-            mix-blend-mode: soft-light;
+            opacity: 0.34;
+            mix-blend-mode: overlay;
             pointer-events: none;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.45' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.25' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         /* Pages container */
@@ -217,7 +216,7 @@
 </head>
 <body class="w-screen bg-amoled text-white select-none relative overflow-hidden">
 
-    <!-- SCULPTED RIBBON GRADIENT BACKGROUND -->
+    <!-- BREATHING GRADIENT BACKGROUND -->
     <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
         <canvas id="gradient-canvas"></canvas>
         <div class="mesh-grain"></div>
@@ -560,9 +559,9 @@
             hideDotsTimeout: null,
             currentImageSrc: '',
             albumPalette: [
-                [18, 92, 215],
-                [56, 152, 255],
-                [10, 38, 112]
+                [24, 96, 218],
+                [64, 152, 245],
+                [8, 28, 86]
             ],
             deferredPrompt: null,
             wakeLock: null,
@@ -671,8 +670,9 @@
         }
 
         function resizeGradientCanvas() {
-            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * 0.25));
-            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * 0.25));
+            const scale = 0.35;
+            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * scale));
+            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * scale));
         }
         resizeGradientCanvas();
         window.addEventListener('resize', resizeGradientCanvas);
@@ -689,129 +689,73 @@
             gradientCanvas.style.opacity = '1';
         }
 
-        // Precompute static tiled grain buffer once so animation stays crisp & fast
-        const grainTile = document.createElement('canvas');
-        grainTile.width = 64;
-        grainTile.height = 64;
-        const grainCtx = grainTile.getContext('2d');
-        const grainImg = grainCtx.createImageData(64, 64);
-        let rng = 1337;
-        for (let i = 0; i < grainImg.data.length; i += 4) {
-            rng = (rng * 1664525 + 1013904223) >>> 0;
-            const v = (rng >>> 24);
-            grainImg.data[i] = v;
-            grainImg.data[i + 1] = v;
-            grainImg.data[i + 2] = v;
-            grainImg.data[i + 3] = 54;
-        }
-        grainCtx.putImageData(grainImg, 0, 0);
-
-        // Sculpted OLED ribbon mesh (large pure-black voids + sweeping cobalt/royal blue bands)
-        let ribbonPhase = 0;
-        function renderSculptedRibbonGradient() {
-            ribbonPhase += 0.018;
+        // Slow, breathing OLED gradient matching image_d3e87e.jpg (no harsh cutouts or fast jitter)
+        const startTimeMs = performance.now();
+        function renderBreathingGradient(nowMs) {
+            const t = (nowMs - startTimeMs) * 0.00018; // ~35s slow cycle
             const w = gradientCanvas.width;
             const h = gradientCanvas.height;
-            const minDim = Math.min(w, h);
+            const diag = Math.hypot(w, h);
 
             gCtx.globalCompositeOperation = 'source-over';
             gCtx.fillStyle = '#000000';
             gCtx.fillRect(0, 0, w, h);
 
-            const pal = state.page === 0
-                ? [[22, 108, 255], [76, 168, 255], [8, 30, 96]]
-                : state.albumPalette;
+            const baseRgb = state.page === 0 ? hexToRgb(state.page1Color) : state.albumPalette[0];
+            const hiRgb = state.page === 0
+                ? [Math.min(255, Math.round(baseRgb[0] * 0.7 + 52)), Math.min(255, Math.round(baseRgb[1] * 0.75 + 96)), Math.min(255, Math.round(baseRgb[2] * 0.65 + 92))]
+                : state.albumPalette[1];
+            const deepRgb = state.page === 0
+                ? [Math.round(baseRgb[0] * 0.22), Math.round(baseRgb[1] * 0.26), Math.round(baseRgb[2] * 0.35)]
+                : state.albumPalette[2];
 
-            const [baseC, hiC, deepC] = pal;
+            // Soft breathing radii
+            const breathA = 1 + Math.sin(t * 1.0) * 0.14;
+            const breathB = 1 + Math.cos(t * 0.8) * 0.16;
 
-            const bands = [
-                {
-                    x: (0.18 + Math.sin(ribbonPhase * 0.65) * 0.14) * w,
-                    y: (0.14 + Math.cos(ribbonPhase * 0.85) * 0.16) * h,
-                    r: minDim * 0.68,
-                    c: hiC,
-                    a: 0.82
-                },
-                {
-                    x: (0.50 + Math.cos(ribbonPhase * 0.55) * 0.18) * w,
-                    y: (0.05 + Math.sin(ribbonPhase * 0.95) * 0.12) * h,
-                    r: minDim * 0.60,
-                    c: baseC,
-                    a: 0.78
-                },
-                {
-                    x: (0.94 + Math.sin(ribbonPhase * 0.72) * 0.10) * w,
-                    y: (0.86 + Math.cos(ribbonPhase * 0.60) * 0.14) * h,
-                    r: minDim * 0.64,
-                    c: hiC,
-                    a: 0.76
-                },
-                {
-                    x: (0.78 + Math.cos(ribbonPhase * 0.80) * 0.12) * w,
-                    y: (0.14 + Math.sin(ribbonPhase * 0.50) * 0.12) * h,
-                    r: minDim * 0.50,
-                    c: deepC,
-                    a: 0.62
-                }
-            ];
+            // Upper-left cobalt wash
+            const ax = (0.28 + Math.sin(t * 0.7) * 0.05) * w;
+            const ay = (0.14 + Math.cos(t * 0.6) * 0.05) * h;
+            const ar = diag * 0.56 * breathA;
+            const gA = gCtx.createRadialGradient(ax, ay, ar * 0.04, ax, ay, ar);
+            gA.addColorStop(0, `rgba(${hiRgb[0]}, ${hiRgb[1]}, ${hiRgb[2]}, 0.72)`);
+            gA.addColorStop(0.42, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.34)`);
+            gA.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            gCtx.fillStyle = gA;
+            gCtx.fillRect(0, 0, w, h);
 
-            gCtx.globalCompositeOperation = 'screen';
-            for (const b of bands) {
-                const grad = gCtx.createRadialGradient(b.x, b.y, b.r * 0.05, b.x, b.y, b.r);
-                const r = Math.min(255, Math.round(b.c[0] * 0.88 + 18));
-                const g = Math.min(255, Math.round(b.c[1] * 0.88 + 24));
-                const bl = Math.min(255, Math.round(b.c[2] * 0.98 + 38));
-                grad.addColorStop(0, `rgba(${r}, ${g}, ${bl}, ${b.a})`);
-                grad.addColorStop(0.45, `rgba(${b.c[0]}, ${b.c[1]}, ${b.c[2]}, ${b.a * 0.38})`);
-                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                gCtx.fillStyle = grad;
-                gCtx.beginPath();
-                gCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-                gCtx.fill();
-            }
+            // Lower-right breathing cobalt bloom
+            const bx = (0.86 + Math.cos(t * 0.55) * 0.05) * w;
+            const by = (0.84 + Math.sin(t * 0.65) * 0.05) * h;
+            const br = diag * 0.44 * breathB;
+            const gB = gCtx.createRadialGradient(bx, by, br * 0.04, bx, by, br);
+            gB.addColorStop(0, `rgba(${hiRgb[0]}, ${hiRgb[1]}, ${hiRgb[2]}, 0.62)`);
+            gB.addColorStop(0.46, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.25)`);
+            gB.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            gCtx.fillStyle = gB;
+            gCtx.fillRect(0, 0, w, h);
 
-            // Carve sweeping OLED-black negative space so large areas stay true black
-            gCtx.globalCompositeOperation = 'destination-out';
-            const voids = [
-                {
-                    x: (0.64 + Math.sin(ribbonPhase * 0.62) * 0.14) * w,
-                    y: (0.58 + Math.cos(ribbonPhase * 0.78) * 0.16) * h,
-                    r: minDim * 0.64,
-                    a: 0.99
-                },
-                {
-                    x: (0.14 + Math.cos(ribbonPhase * 0.48) * 0.12) * w,
-                    y: (0.92 + Math.sin(ribbonPhase * 0.70) * 0.12) * h,
-                    r: minDim * 0.58,
-                    a: 0.96
-                }
-            ];
-            for (const v of voids) {
-                const vGrad = gCtx.createRadialGradient(v.x, v.y, v.r * 0.12, v.x, v.y, v.r);
-                vGrad.addColorStop(0, `rgba(0, 0, 0, ${v.a})`);
-                vGrad.addColorStop(0.62, `rgba(0, 0, 0, ${v.a * 0.70})`);
-                vGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                gCtx.fillStyle = vGrad;
-                gCtx.beginPath();
-                gCtx.arc(v.x, v.y, v.r, 0, Math.PI * 2);
-                gCtx.fill();
-            }
+            // Deep ambient bridge so the transition stays smooth without a sharp seam
+            const cx = (0.56 + Math.sin(t * 0.45) * 0.06) * w;
+            const cy = (0.48 + Math.cos(t * 0.5) * 0.06) * h;
+            const cr = diag * 0.52;
+            const gC = gCtx.createRadialGradient(cx, cy, cr * 0.05, cx, cy, cr);
+            gC.addColorStop(0, `rgba(${deepRgb[0]}, ${deepRgb[1]}, ${deepRgb[2]}, 0.35)`);
+            gC.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            gCtx.fillStyle = gC;
+            gCtx.fillRect(0, 0, w, h);
 
-            // Drifting grain inside the lit ribbon areas
-            gCtx.globalCompositeOperation = 'source-atop';
-            const pat = gCtx.createPattern(grainTile, 'repeat');
-            if (pat) {
-                gCtx.save();
-                gCtx.translate(Math.sin(ribbonPhase * 1.4) * 20, Math.cos(ribbonPhase * 1.1) * 20);
-                gCtx.fillStyle = pat;
-                gCtx.fillRect(-24, -24, w + 48, h + 48);
-                gCtx.restore();
-            }
+            // Gentle edge vignette to keep outer corners and center void rich OLED black
+            const vig = gCtx.createRadialGradient(w * 0.5, h * 0.5, diag * 0.14, w * 0.5, h * 0.5, diag * 0.72);
+            vig.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+            vig.addColorStop(0.65, 'rgba(0, 0, 0, 0.06)');
+            vig.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+            gCtx.fillStyle = vig;
+            gCtx.fillRect(0, 0, w, h);
 
-            gCtx.globalCompositeOperation = 'source-over';
-            requestAnimationFrame(renderSculptedRibbonGradient);
+            requestAnimationFrame(renderBreathingGradient);
         }
-        requestAnimationFrame(renderSculptedRibbonGradient);
+        requestAnimationFrame(renderBreathingGradient);
 
         function applyPage1BgUI() {
             p1BgBlack.className = state.page1BgMode === 'black'
