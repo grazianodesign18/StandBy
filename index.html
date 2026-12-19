@@ -94,7 +94,7 @@
             letter-spacing: 0.02em;
         }
 
-        /* Breathing OLED gradient + locked analog grain */
+        /* Sculpted OLED ribbon shader (grain is masked strictly to lit areas inside WebGL) */
         #ambient-glow {
             background-color: #000000;
             overflow: hidden;
@@ -107,16 +107,6 @@
             opacity: 0;
             transition: opacity 1.2s ease;
             will-change: opacity;
-        }
-        .mesh-grain {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            opacity: 0.34;
-            mix-blend-mode: overlay;
-            pointer-events: none;
-            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.25' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         }
 
         /* Pages container */
@@ -216,10 +206,9 @@
 </head>
 <body class="w-screen bg-amoled text-white select-none relative overflow-hidden">
 
-    <!-- BREATHING GRADIENT BACKGROUND -->
+    <!-- SCULPTED GRADIENT BACKGROUND -->
     <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
         <canvas id="gradient-canvas"></canvas>
-        <div class="mesh-grain"></div>
     </div>
 
     <!-- VERTICAL PAGE INDICATOR DOTS -->
@@ -581,7 +570,6 @@
         const pages = document.querySelectorAll('.standby-page');
         const pageDots = document.getElementById('page-dots');
         const gradientCanvas = document.getElementById('gradient-canvas');
-        const gCtx = gradientCanvas.getContext('2d');
         const chargeBanner = document.getElementById('charge-stop-banner');
         const chargeCloseBtn = document.getElementById('charge-close-btn');
 
@@ -663,16 +651,130 @@
         cfgGlow.checked = state.glowEnabled;
         p1ColorPicker.value = state.page1Color;
 
-        function hexToRgb(hex) {
+        function hexToRgbNorm(hex) {
             const clean = hex.replace('#', '');
             const num = parseInt(clean, 16);
-            return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+            return [((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255];
         }
 
+        // WebGL ribbon-wave shader (more black, organic ribbons, grain strictly on lit areas)
+        const gl = gradientCanvas.getContext('webgl', { alpha: false, antialias: false });
+        let glUniforms = null;
+
+        function initRibbonShader() {
+            if (!gl) return;
+            const vsSource = `
+                attribute vec2 a_pos;
+                void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+            `;
+            const fsSource = `
+                precision highp float;
+                uniform vec2 u_res;
+                uniform float u_time;
+                uniform vec3 u_col_a;
+                uniform vec3 u_col_b;
+
+                float hash21(vec2 p) {
+                    p = fract(p * vec2(123.34, 456.21));
+                    p += dot(p, p + 45.32);
+                    return fract(p.x * p.y);
+                }
+
+                float vnoise(vec2 p) {
+                    vec2 i = floor(p);
+                    vec2 f = fract(p);
+                    vec2 u = f * f * (3.0 - 2.0 * f);
+                    return mix(
+                        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+                        u.y
+                    );
+                }
+
+                float fbm(vec2 p) {
+                    float v = 0.0;
+                    float amp = 0.55;
+                    mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+                    for (int i = 0; i < 4; i++) {
+                        v += amp * vnoise(p);
+                        p = rot * p * 1.92 + vec2(11.3, 7.1);
+                        amp *= 0.48;
+                    }
+                    return v;
+                }
+
+                void main() {
+                    vec2 uv = gl_FragCoord.xy / max(u_res, vec2(1.0));
+                    vec2 p = (gl_FragCoord.xy - 0.5 * u_res) / min(u_res.x, u_res.y);
+
+                    // Very slow breathing drift (~40s cycle)
+                    float t = u_time * 0.15;
+                    vec2 warp = vec2(
+                        fbm(p * 1.15 + vec2(t * 0.35, -t * 0.22)),
+                        fbm(p * 1.15 + vec2(-t * 0.25, t * 0.30) + 5.2)
+                    );
+
+                    // Sculpted diagonal ribbon flow matching 1797709686029.jpeg
+                    float ribbonCoord = (p.x * 0.62 + p.y * 0.78) + (warp.x - 0.5) * 1.55;
+                    float wave = 0.5 + 0.5 * sin(ribbonCoord * 2.6 - t * 0.6);
+                    float ridge = pow(wave, 2.2);
+
+                    float field = fbm(p * 1.65 + warp * 1.35 + vec2(t * 0.18, -t * 0.14));
+                    float mask = smoothstep(0.50, 0.84, field * 0.72 + ridge * 0.48);
+
+                    // Keep center/bottom-left/right-mid deep OLED black
+                    float distCenter = length(uv - vec2(0.46, 0.44));
+                    float centerVoid = smoothstep(0.10, 0.62, distCenter);
+                    float edgeFade = smoothstep(0.0, 0.18, uv.x) * smoothstep(1.0, 0.84, uv.x)
+                                   * smoothstep(0.0, 0.16, uv.y) * smoothstep(1.0, 0.84, uv.y);
+
+                    float lit = mask * mix(0.42, 1.0, centerVoid) * mix(0.65, 1.0, edgeFade);
+
+                    vec3 colorMix = mix(u_col_a, u_col_b, smoothstep(0.35, 0.82, warp.y + 0.22 * sin(t + p.x * 2.0)));
+                    vec3 baseCol = colorMix * lit * 0.92;
+
+                    // Small, uniform analog grain strictly apparent on lit areas (0 on pure black)
+                    float grain = (hash21(gl_FragCoord.xy + fract(t * 17.0) * 97.0) - 0.5) * 2.0;
+                    float litMask = smoothstep(0.04, 0.48, lit);
+                    baseCol += colorMix * grain * 0.16 * litMask;
+
+                    gl_FragColor = vec4(max(baseCol, vec3(0.0)), 1.0);
+                }
+            `;
+
+            const compile = (type, src) => {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                return s;
+            };
+            const prog = gl.createProgram();
+            gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+            gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+            const loc = gl.getAttribLocation(prog, 'a_pos');
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+            glUniforms = {
+                res: gl.getUniformLocation(prog, 'u_res'),
+                time: gl.getUniformLocation(prog, 'u_time'),
+                colA: gl.getUniformLocation(prog, 'u_col_a'),
+                colB: gl.getUniformLocation(prog, 'u_col_b')
+            };
+        }
+        initRibbonShader();
+
         function resizeGradientCanvas() {
-            const scale = 0.35;
-            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * scale));
-            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * scale));
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            gradientCanvas.width = Math.max(1, Math.floor(window.innerWidth * dpr * 0.5));
+            gradientCanvas.height = Math.max(1, Math.floor(window.innerHeight * dpr * 0.5));
+            if (gl) gl.viewport(0, 0, gradientCanvas.width, gradientCanvas.height);
         }
         resizeGradientCanvas();
         window.addEventListener('resize', resizeGradientCanvas);
@@ -689,73 +791,25 @@
             gradientCanvas.style.opacity = '1';
         }
 
-        // Slow, breathing OLED gradient matching image_d3e87e.jpg (no harsh cutouts or fast jitter)
-        const startTimeMs = performance.now();
-        function renderBreathingGradient(nowMs) {
-            const t = (nowMs - startTimeMs) * 0.00018; // ~35s slow cycle
-            const w = gradientCanvas.width;
-            const h = gradientCanvas.height;
-            const diag = Math.hypot(w, h);
+        const shaderStart = performance.now();
+        function renderRibbonFrame(nowMs) {
+            if (gl && glUniforms) {
+                const colA = state.page === 0
+                    ? hexToRgbNorm(state.page1Color)
+                    : [state.albumPalette[0][0] / 255, state.albumPalette[0][1] / 255, state.albumPalette[0][2] / 255];
+                const colB = state.page === 0
+                    ? [Math.min(1, colA[0] * 0.65 + 0.16), Math.min(1, colA[1] * 0.72 + 0.28), Math.min(1, colA[2] * 0.75 + 0.34)]
+                    : [state.albumPalette[1][0] / 255, state.albumPalette[1][1] / 255, state.albumPalette[1][2] / 255];
 
-            gCtx.globalCompositeOperation = 'source-over';
-            gCtx.fillStyle = '#000000';
-            gCtx.fillRect(0, 0, w, h);
-
-            const baseRgb = state.page === 0 ? hexToRgb(state.page1Color) : state.albumPalette[0];
-            const hiRgb = state.page === 0
-                ? [Math.min(255, Math.round(baseRgb[0] * 0.7 + 52)), Math.min(255, Math.round(baseRgb[1] * 0.75 + 96)), Math.min(255, Math.round(baseRgb[2] * 0.65 + 92))]
-                : state.albumPalette[1];
-            const deepRgb = state.page === 0
-                ? [Math.round(baseRgb[0] * 0.22), Math.round(baseRgb[1] * 0.26), Math.round(baseRgb[2] * 0.35)]
-                : state.albumPalette[2];
-
-            // Soft breathing radii
-            const breathA = 1 + Math.sin(t * 1.0) * 0.14;
-            const breathB = 1 + Math.cos(t * 0.8) * 0.16;
-
-            // Upper-left cobalt wash
-            const ax = (0.28 + Math.sin(t * 0.7) * 0.05) * w;
-            const ay = (0.14 + Math.cos(t * 0.6) * 0.05) * h;
-            const ar = diag * 0.56 * breathA;
-            const gA = gCtx.createRadialGradient(ax, ay, ar * 0.04, ax, ay, ar);
-            gA.addColorStop(0, `rgba(${hiRgb[0]}, ${hiRgb[1]}, ${hiRgb[2]}, 0.72)`);
-            gA.addColorStop(0.42, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.34)`);
-            gA.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            gCtx.fillStyle = gA;
-            gCtx.fillRect(0, 0, w, h);
-
-            // Lower-right breathing cobalt bloom
-            const bx = (0.86 + Math.cos(t * 0.55) * 0.05) * w;
-            const by = (0.84 + Math.sin(t * 0.65) * 0.05) * h;
-            const br = diag * 0.44 * breathB;
-            const gB = gCtx.createRadialGradient(bx, by, br * 0.04, bx, by, br);
-            gB.addColorStop(0, `rgba(${hiRgb[0]}, ${hiRgb[1]}, ${hiRgb[2]}, 0.62)`);
-            gB.addColorStop(0.46, `rgba(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]}, 0.25)`);
-            gB.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            gCtx.fillStyle = gB;
-            gCtx.fillRect(0, 0, w, h);
-
-            // Deep ambient bridge so the transition stays smooth without a sharp seam
-            const cx = (0.56 + Math.sin(t * 0.45) * 0.06) * w;
-            const cy = (0.48 + Math.cos(t * 0.5) * 0.06) * h;
-            const cr = diag * 0.52;
-            const gC = gCtx.createRadialGradient(cx, cy, cr * 0.05, cx, cy, cr);
-            gC.addColorStop(0, `rgba(${deepRgb[0]}, ${deepRgb[1]}, ${deepRgb[2]}, 0.35)`);
-            gC.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            gCtx.fillStyle = gC;
-            gCtx.fillRect(0, 0, w, h);
-
-            // Gentle edge vignette to keep outer corners and center void rich OLED black
-            const vig = gCtx.createRadialGradient(w * 0.5, h * 0.5, diag * 0.14, w * 0.5, h * 0.5, diag * 0.72);
-            vig.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
-            vig.addColorStop(0.65, 'rgba(0, 0, 0, 0.06)');
-            vig.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
-            gCtx.fillStyle = vig;
-            gCtx.fillRect(0, 0, w, h);
-
-            requestAnimationFrame(renderBreathingGradient);
+                gl.uniform2f(glUniforms.res, gradientCanvas.width, gradientCanvas.height);
+                gl.uniform1f(glUniforms.time, (nowMs - shaderStart) * 0.001);
+                gl.uniform3f(glUniforms.colA, colA[0], colA[1], colA[2]);
+                gl.uniform3f(glUniforms.colB, colB[0], colB[1], colB[2]);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+            }
+            requestAnimationFrame(renderRibbonFrame);
         }
-        requestAnimationFrame(renderBreathingGradient);
+        requestAnimationFrame(renderRibbonFrame);
 
         function applyPage1BgUI() {
             p1BgBlack.className = state.page1BgMode === 'black'
