@@ -50,7 +50,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
 
     <script>
         tailwind.config = {
@@ -92,6 +92,55 @@
             font-weight: 800;
             font-variant-numeric: tabular-nums;
             letter-spacing: 0.02em;
+        }
+        /* Rounded translucent-fade time & matching text style */
+        body.style-rounded,
+        body.style-rounded button,
+        body.style-rounded input,
+        body.style-rounded p,
+        body.style-rounded span,
+        body.style-rounded h1,
+        body.style-rounded h2,
+        body.style-rounded h3,
+        body.style-rounded h4,
+        body.style-rounded div {
+            font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+        }
+        body.style-rounded .clock-num {
+            font-family: 'Nunito', sans-serif;
+            font-weight: 900;
+            letter-spacing: -0.025em;
+            line-height: 0.92;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.98) 90%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+        }
+        body.style-rounded .clock-colon {
+            align-self: center;
+            margin-top: -0.08em;
+            opacity: 0.9;
+        }
+        body.style-rounded #p1-hours,
+        body.style-rounded #p1-minutes {
+            font-size: clamp(5.5rem, 19vw, 8.2rem);
+        }
+        body.style-rounded #p1-date,
+        body.style-rounded #clock-date {
+            text-transform: none;
+            letter-spacing: 0.01em;
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.88);
+        }
+        body.style-rounded #clock-date {
+            font-size: 0.82rem;
+        }
+        body.style-rounded #p1-ampm,
+        body.style-rounded #clock-ampm {
+            color: rgba(255, 255, 255, 0.65);
+            letter-spacing: 0.04em;
         }
 
         /* Sculpted OLED morphing gradient shader (monochrome grain locked in screen space) */
@@ -296,7 +345,7 @@
                 <div class="flex flex-col items-center">
                     <div class="flex items-baseline justify-center text-white">
                         <span id="p1-hours" class="clock-num text-7xl sm:text-8xl">12</span>
-                        <span class="clock-num text-6xl sm:text-7xl opacity-30 -mt-1 mx-2 font-bold">:</span>
+                        <span class="clock-num clock-colon text-6xl sm:text-7xl opacity-30 -mt-1 mx-2 font-bold">:</span>
                         <span id="p1-minutes" class="clock-num text-7xl sm:text-8xl">00</span>
                         <span id="p1-ampm" class="text-xs font-extrabold tracking-widest text-zinc-400 ml-2.5 uppercase">PM</span>
                     </div>
@@ -314,7 +363,7 @@
                     <div class="flex flex-col items-center">
                         <div class="flex items-baseline justify-center text-white">
                             <span id="clock-hours" class="clock-num text-5xl sm:text-6xl">12</span>
-                            <span class="clock-num text-4xl sm:text-5xl opacity-30 -mt-1 mx-1.5 font-bold">:</span>
+                            <span class="clock-num clock-colon text-4xl sm:text-5xl opacity-30 -mt-1 mx-1.5 font-bold">:</span>
                             <span id="clock-minutes" class="clock-num text-5xl sm:text-6xl">00</span>
                             <span id="clock-ampm" class="text-[10px] font-extrabold tracking-widest text-zinc-500 ml-2 uppercase">PM</span>
                         </div>
@@ -529,6 +578,14 @@
                 </div>
 
                 <div class="flex items-center justify-between">
+                    <span class="text-zinc-300">Time &amp; Text Style</span>
+                    <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
+                        <button id="time-style-classic" class="px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold">Classic</button>
+                        <button id="time-style-rounded" class="px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold">Rounded</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
                     <span class="text-zinc-300">Page 1 Background</span>
                     <div class="flex items-center gap-1.5">
                         <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
@@ -576,6 +633,7 @@
             burnIn: true,
             glowEnabled: localStorage.getItem('standby_glow_enabled') !== 'false',
             bgStyle: localStorage.getItem('standby_bg_style') || 'gradient',
+            timeStyle: localStorage.getItem('standby_time_style') || 'rounded',
             page1BgMode: localStorage.getItem('standby_p1_bg_mode') || 'color',
             page1Color: localStorage.getItem('standby_p1_color') || '#1d4ed8',
             lyricsType: localStorage.getItem('standby_lyrics_type') || '2',
@@ -681,6 +739,8 @@
         const forestTint = document.getElementById('forest-tint');
         const bgStyleGradient = document.getElementById('bg-style-gradient');
         const bgStyleForest = document.getElementById('bg-style-forest');
+        const timeStyleClassic = document.getElementById('time-style-classic');
+        const timeStyleRounded = document.getElementById('time-style-rounded');
         const p1BgBlack = document.getElementById('p1-bg-black');
         const p1BgColor = document.getElementById('p1-bg-color');
         const p1ColorPicker = document.getElementById('p1-color-picker');
@@ -934,6 +994,19 @@
         }
         requestAnimationFrame(renderMorphFrame);
 
+        function applyTimeStyleUI() {
+            const isRounded = state.timeStyle === 'rounded';
+            document.body.classList.toggle('style-rounded', isRounded);
+            timeStyleClassic.className = !isRounded
+                ? 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            timeStyleRounded.className = isRounded
+                ? 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            if (typeof updateClock === 'function') updateClock();
+        }
+        applyTimeStyleUI();
+
         function applyBgStyleUI() {
             bgStyleGradient.className = state.bgStyle === 'gradient'
                 ? 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
@@ -1109,10 +1182,16 @@
             let h = now.getHours();
             const m = String(now.getMinutes()).padStart(2, '0');
             const ampm = h >= 12 ? 'PM' : 'AM';
-            h = state.is12h ? (h % 12 || 12) : String(h).padStart(2, '0');
+            const rawH = state.is12h ? (h % 12 || 12) : h;
+            h = (state.timeStyle === 'rounded' || !state.is12h) ? String(rawH).padStart(2, '0') : rawH;
 
-            const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-            const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+            const isRounded = state.timeStyle === 'rounded';
+            const days = isRounded
+                ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                : ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+            const months = isRounded
+                ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+                : ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
             const dateStr = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
 
             for (const prefix of ['p1', 'clock']) {
@@ -1875,6 +1954,16 @@
             state.bgStyle = 'forest';
             localStorage.setItem('standby_bg_style', 'forest');
             applyBgStyleUI();
+        });
+        timeStyleClassic.addEventListener('click', () => {
+            state.timeStyle = 'classic';
+            localStorage.setItem('standby_time_style', 'classic');
+            applyTimeStyleUI();
+        });
+        timeStyleRounded.addEventListener('click', () => {
+            state.timeStyle = 'rounded';
+            localStorage.setItem('standby_time_style', 'rounded');
+            applyTimeStyleUI();
         });
         p1BgBlack.addEventListener('click', () => { state.page1BgMode = 'black'; localStorage.setItem('standby_p1_bg_mode', 'black'); applyPage1BgUI(); });
         p1BgColor.addEventListener('click', () => { state.page1BgMode = 'color'; localStorage.setItem('standby_p1_bg_mode', 'color'); applyPage1BgUI(); });
