@@ -50,7 +50,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600;700;800&family=Nunito:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
 
     <script>
         tailwind.config = {
@@ -58,7 +58,7 @@
             theme: {
                 extend: {
                     fontFamily: {
-                        clock: ['Unbounded', 'sans-serif'],
+                        clock: ['Geist Mono', 'monospace'],
                         sans: ['Plus Jakarta Sans', 'sans-serif'],
                     },
                     colors: {
@@ -88,10 +88,10 @@
             padding: 0;
         }
         .clock-num {
-            font-family: 'Unbounded', sans-serif;
-            font-weight: 800;
+            font-family: 'Geist Mono', monospace;
+            font-weight: 700;
             font-variant-numeric: tabular-nums;
-            letter-spacing: 0.02em;
+            letter-spacing: -0.047em;
         }
         /* Rounded translucent-fade time & matching text style */
         body.style-rounded,
@@ -107,9 +107,9 @@
             font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
         }
         body.style-rounded .clock-num {
-            font-family: 'Nunito', sans-serif;
-            font-weight: 900;
-            letter-spacing: -0.025em;
+            font-family: 'Geist Mono', monospace;
+            font-weight: 700;
+            letter-spacing: -0.047em;
             line-height: 0.92;
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.98) 90%);
             -webkit-background-clip: text;
