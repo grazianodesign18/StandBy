@@ -110,7 +110,8 @@
             font-family: 'Geist Mono', monospace;
             font-weight: 700;
             letter-spacing: -0.047em;
-            line-height: 0.92;
+            line-height: 1.05;
+            padding-inline: 0.04em;
             background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.98) 90%);
             -webkit-background-clip: text;
             background-clip: text;
@@ -205,16 +206,18 @@
         body.p1-light-forest #p1-hours,
         body.p1-light-forest #p1-minutes,
         body.p1-light-forest .standby-page:first-child .clock-colon {
-            color: #111111;
+            color: #000000;
+            opacity: 1;
         }
         body.p1-light-forest.style-rounded #p1-hours,
         body.p1-light-forest.style-rounded #p1-minutes,
         body.p1-light-forest.style-rounded .standby-page:first-child .clock-colon {
-            background: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.96) 90%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            color: transparent;
+            background: none;
+            -webkit-background-clip: border-box;
+            background-clip: border-box;
+            -webkit-text-fill-color: #000000;
+            color: #000000;
+            opacity: 1;
         }
         body.p1-light-forest #p1-date {
             color: rgba(17, 17, 17, 0.88) !important;
