@@ -108,6 +108,42 @@
             transition: opacity 1.2s ease;
             will-change: opacity;
         }
+        #forest-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 1.2s ease;
+            will-change: opacity;
+            isolation: isolate;
+            overflow: hidden;
+        }
+        #forest-video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: grayscale(1) contrast(1.18) brightness(0.92);
+        }
+        #forest-tint {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            mix-blend-mode: multiply;
+            transition: background 1.2s ease;
+            pointer-events: none;
+        }
+        #forest-vignette {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.62) 100%);
+            pointer-events: none;
+        }
 
         /* Pages container */
         #pages-track {
@@ -206,9 +242,14 @@
 </head>
 <body class="w-screen bg-amoled text-white select-none relative overflow-hidden">
 
-    <!-- SCULPTED GRADIENT BACKGROUND -->
+    <!-- SCULPTED GRADIENT / FOREST VIDEO BACKGROUND -->
     <div id="ambient-glow" class="fixed inset-0 w-full h-full pointer-events-none z-0 overflow-hidden">
         <canvas id="gradient-canvas"></canvas>
+        <div id="forest-layer">
+            <video id="forest-video" src="./foggy-forest.mp4" autoplay loop muted playsinline webkit-playsinline preload="metadata"></video>
+            <div id="forest-tint"></div>
+            <div id="forest-vignette"></div>
+        </div>
     </div>
 
     <!-- VERTICAL PAGE INDICATOR DOTS -->
@@ -480,6 +521,14 @@
                 </div>
 
                 <div class="flex items-center justify-between">
+                    <span class="text-zinc-300">Background Style</span>
+                    <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
+                        <button id="bg-style-gradient" class="px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold">Gradient</button>
+                        <button id="bg-style-forest" class="px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold">Forest</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between">
                     <span class="text-zinc-300">Page 1 Background</span>
                     <div class="flex items-center gap-1.5">
                         <div class="flex gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800">
@@ -526,6 +575,7 @@
             batteryLabel: '--%',
             burnIn: true,
             glowEnabled: localStorage.getItem('standby_glow_enabled') !== 'false',
+            bgStyle: localStorage.getItem('standby_bg_style') || 'gradient',
             page1BgMode: localStorage.getItem('standby_p1_bg_mode') || 'color',
             page1Color: localStorage.getItem('standby_p1_color') || '#1d4ed8',
             lyricsType: localStorage.getItem('standby_lyrics_type') || '2',
@@ -626,6 +676,11 @@
         const cfg12h = document.getElementById('cfg-12h');
         const cfgBurnin = document.getElementById('cfg-burnin');
         const cfgGlow = document.getElementById('cfg-glow');
+        const forestLayer = document.getElementById('forest-layer');
+        const forestVideo = document.getElementById('forest-video');
+        const forestTint = document.getElementById('forest-tint');
+        const bgStyleGradient = document.getElementById('bg-style-gradient');
+        const bgStyleForest = document.getElementById('bg-style-forest');
         const p1BgBlack = document.getElementById('p1-bg-black');
         const p1BgColor = document.getElementById('p1-bg-color');
         const p1ColorPicker = document.getElementById('p1-color-picker');
@@ -804,7 +859,47 @@
             resizeGradientCanvas();
         }, false);
 
+        function getForestTintRgb(r, g, b) {
+            const max = Math.max(r, g, b, 1);
+            const scale = Math.min(1, 215 / max);
+            const lum = (r * 0.299 + g * 0.587 + b * 0.114) * scale;
+            const dim = lum > 155 ? 0.72 : (lum < 70 ? 1.2 : 0.9);
+            const clamp = (v) => Math.max(12, Math.min(235, Math.round(v * scale * dim)));
+            return [clamp(r), clamp(g), clamp(b)];
+        }
+
         function applyCloudColors() {
+            if (state.bgStyle === 'forest') {
+                gradientCanvas.style.opacity = '0';
+                if (state.page === 0 && state.page1BgMode === 'black') {
+                    forestLayer.style.opacity = '0';
+                    forestVideo.pause();
+                    return;
+                }
+                let colA, colB;
+                if (state.page === 0) {
+                    const rgb = hexToRgbNorm(state.page1Color);
+                    const r = rgb[0] * 255, g = rgb[1] * 255, b = rgb[2] * 255;
+                    colA = getForestTintRgb(r, g, b);
+                    colB = getForestTintRgb(r * 0.6 + 22, g * 0.68 + 30, b * 0.72 + 40);
+                } else if (!state.glowEnabled) {
+                    colA = [92, 96, 104];
+                    colB = [48, 52, 60];
+                } else {
+                    const p0 = state.albumPalette[0] || [24, 96, 218];
+                    const p1 = state.albumPalette[1] || p0;
+                    colA = getForestTintRgb(p0[0], p0[1], p0[2]);
+                    colB = getForestTintRgb(p1[0], p1[1], p1[2]);
+                }
+                forestTint.style.background = `linear-gradient(155deg, rgb(${colA[0]}, ${colA[1]}, ${colA[2]}) 0%, rgb(${colB[0]}, ${colB[1]}, ${colB[2]}) 100%)`;
+                forestLayer.style.opacity = '1';
+                forestVideo.play().catch(() => {});
+                return;
+            }
+
+            forestLayer.style.opacity = '0';
+            forestVideo.pause();
+
             if (!glReady) {
                 gradientCanvas.style.opacity = '0';
                 return;
@@ -822,7 +917,7 @@
 
         const shaderStart = performance.now();
         function renderMorphFrame(nowMs) {
-            if (gl && glReady && glUniforms) {
+            if (state.bgStyle !== 'forest' && gl && glReady && glUniforms) {
                 gl.viewport(0, 0, gradientCanvas.width, gradientCanvas.height);
                 const colA = state.page === 0
                     ? hexToRgbNorm(state.page1Color)
@@ -840,6 +935,17 @@
             requestAnimationFrame(renderMorphFrame);
         }
         requestAnimationFrame(renderMorphFrame);
+
+        function applyBgStyleUI() {
+            bgStyleGradient.className = state.bgStyle === 'gradient'
+                ? 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            bgStyleForest.className = state.bgStyle === 'forest'
+                ? 'px-2.5 py-0.5 rounded-md bg-zinc-700 text-white font-extrabold'
+                : 'px-2.5 py-0.5 rounded-md text-zinc-400 font-extrabold';
+            applyCloudColors();
+        }
+        applyBgStyleUI();
 
         function applyPage1BgUI() {
             p1BgBlack.className = state.page1BgMode === 'black'
@@ -1729,6 +1835,16 @@
             state.glowEnabled = e.target.checked;
             localStorage.setItem('standby_glow_enabled', state.glowEnabled);
             applyCloudColors();
+        });
+        bgStyleGradient.addEventListener('click', () => {
+            state.bgStyle = 'gradient';
+            localStorage.setItem('standby_bg_style', 'gradient');
+            applyBgStyleUI();
+        });
+        bgStyleForest.addEventListener('click', () => {
+            state.bgStyle = 'forest';
+            localStorage.setItem('standby_bg_style', 'forest');
+            applyBgStyleUI();
         });
         p1BgBlack.addEventListener('click', () => { state.page1BgMode = 'black'; localStorage.setItem('standby_p1_bg_mode', 'black'); applyPage1BgUI(); });
         p1BgColor.addEventListener('click', () => { state.page1BgMode = 'color'; localStorage.setItem('standby_p1_bg_mode', 'color'); applyPage1BgUI(); });
