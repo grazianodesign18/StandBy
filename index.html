@@ -125,7 +125,7 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            filter: grayscale(1) contrast(1.18) brightness(0.92);
+            filter: grayscale(1) brightness(0.60) contrast(4.6);
         }
         #forest-tint {
             position: absolute;
@@ -141,7 +141,7 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            background: radial-gradient(circle at center, rgba(0, 0, 0, 0.14) 0%, rgba(0, 0, 0, 0.62) 100%);
+            background: radial-gradient(circle at center, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.34) 100%);
             pointer-events: none;
         }
 
@@ -861,10 +861,8 @@
 
         function getForestTintRgb(r, g, b) {
             const max = Math.max(r, g, b, 1);
-            const scale = Math.min(1, 215 / max);
-            const lum = (r * 0.299 + g * 0.587 + b * 0.114) * scale;
-            const dim = lum > 155 ? 0.72 : (lum < 70 ? 1.2 : 0.9);
-            const clamp = (v) => Math.max(12, Math.min(235, Math.round(v * scale * dim)));
+            const scale = Math.min(1.15, 240 / max);
+            const clamp = (v) => Math.max(10, Math.min(245, Math.round(v * scale)));
             return [clamp(r), clamp(g), clamp(b)];
         }
 
@@ -1262,25 +1260,7 @@
                 .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         }
 
-        async function redirectToSpotifyAuth() {
-            const verifier = generateRandomString(128);
-            localStorage.setItem('spotify_code_verifier', verifier);
-            const challenge = await generateCodeChallenge(verifier);
-            const args = new URLSearchParams({
-                response_type: 'code',
-                client_id: state.spotifyClientId,
-                scope: SCOPES,
-                redirect_uri: REDIRECT_URI,
-                code_challenge_method: 'S256',
-                code_challenge: challenge
-            });
-            window.location.href = `https://accounts.spotify.com/authorize?${args.toString()}`;
-        }
-
-        async function handleSpotifyCallback() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const code = urlParams.get('code');
-            if (!code) return;
+        async function exchangeSpotifyCode(code) {
             const verifier = localStorage.getItem('spotify_code_verifier');
             const body = new URLSearchParams({
                 grant_type: 'authorization_code',
@@ -1299,12 +1279,62 @@
                 if (data.access_token) {
                     state.accessToken = data.access_token;
                     localStorage.setItem('spotify_access_token', data.access_token);
-                    window.history.replaceState({}, document.title, window.location.pathname);
                     initSpotifyPlayer();
                 } else {
                     localStorage.removeItem('spotify_access_token');
                 }
             } catch (e) {}
+        }
+
+        window.addEventListener('message', (e) => {
+            if (e.origin !== window.location.origin) return;
+            if (e.data && e.data.type === 'spotify_auth_code' && e.data.code) {
+                exchangeSpotifyCode(e.data.code);
+            }
+        });
+
+        async function redirectToSpotifyAuth() {
+            localStorage.setItem('standby_return_page', String(state.page));
+            const verifier = generateRandomString(128);
+            localStorage.setItem('spotify_code_verifier', verifier);
+            const challenge = await generateCodeChallenge(verifier);
+            const args = new URLSearchParams({
+                response_type: 'code',
+                client_id: state.spotifyClientId,
+                scope: SCOPES,
+                redirect_uri: REDIRECT_URI,
+                code_challenge_method: 'S256',
+                code_challenge: challenge
+            });
+            const authUrl = `https://accounts.spotify.com/authorize?${args.toString()}`;
+            // Open in a popup so this window stays on the same page and keeps close privileges
+            const popup = window.open(authUrl, 'spotify_auth', 'width=480,height=720,menubar=no,toolbar=no');
+            if (!popup || popup.closed || typeof popup.closed === 'undefined') {
+                window.location.href = authUrl;
+            }
+        }
+
+        async function handleSpotifyCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            if (!code) return;
+
+            if (window.opener && window.opener !== window) {
+                try {
+                    window.opener.postMessage({ type: 'spotify_auth_code', code }, window.location.origin);
+                } catch (e) {}
+                window.history.replaceState({}, document.title, window.location.pathname);
+                try { window.close(); } catch (e) {}
+                return;
+            }
+
+            window.history.replaceState({}, document.title, window.location.pathname);
+            const savedPage = parseInt(localStorage.getItem('standby_return_page'), 10);
+            if (!Number.isNaN(savedPage)) {
+                localStorage.removeItem('standby_return_page');
+                setPage(savedPage);
+            }
+            await exchangeSpotifyCode(code);
         }
 
         async function fetchTrackLyrics(trackName, artistName, durationSecs) {
